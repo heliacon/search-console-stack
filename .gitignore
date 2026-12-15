@@ -2,6 +2,15 @@
 service_account.json
 client_secret.json
 token.json
+credentials.json
+.env
+.env.*
+
+# Search Console exports and other data files
+*.csv
+*.tsv
+*.xlsx
+*.parquet
 
 # Local data mirror
 *.db
