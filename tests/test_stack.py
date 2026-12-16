@@ -140,20 +140,20 @@ class ImportLog(unittest.TestCase):
     def test_bigquery_replaces_an_old_api_day(self):
         db = new_db()
         self.api_import(db, "2025-01-01", 3)
-        self.assertTrue(import_log.bigquery_needs_import(db, self.T, "2025-01-01", self.BQ, 0, recent=False))
+        self.assertTrue(import_log.bigquery_needs_import(db, self.T, "2025-01-01", SITE, self.BQ, 0, recent=False))
         import_log.record_bigquery(db, self.T, "2025-01-01", SITE, self.BQ, 0, 4)
-        self.assertFalse(import_log.bigquery_needs_import(db, self.T, "2025-01-01", self.BQ, 0, recent=False))
+        self.assertFalse(import_log.bigquery_needs_import(db, self.T, "2025-01-01", SITE, self.BQ, 0, recent=False))
 
     def test_a_revised_export_is_imported_again(self):
         db = new_db()
         import_log.record_bigquery(db, self.T, "2025-01-01", SITE, self.BQ, 0, 4)
-        self.assertTrue(import_log.bigquery_needs_import(db, self.T, "2025-01-01", self.BQ, 1, recent=False))
+        self.assertTrue(import_log.bigquery_needs_import(db, self.T, "2025-01-01", SITE, self.BQ, 1, recent=False))
 
     def test_imports_are_tracked_per_dataset(self):
         db = new_db()
         import_log.record_bigquery(db, self.T, "2025-01-01", SITE, self.BQ, 0, 4)
         other = import_log.bigquery_source("proj", "other_property")
-        self.assertTrue(import_log.bigquery_needs_import(db, self.T, "2025-01-01", other, 0, recent=False))
+        self.assertTrue(import_log.bigquery_needs_import(db, self.T, "2025-01-01", SITE, other, 0, recent=False))
 
     def test_api_never_writes_over_bigquery_even_in_the_refresh_window(self):
         db = new_db()
@@ -175,10 +175,17 @@ class ImportLog(unittest.TestCase):
     def test_a_database_from_before_the_log_is_not_fetched_again(self):
         db = new_db()
         site_row(db, "2025-01-01", "squat", 1, 10)
-        for refresh_from in ("2026-09-01", "2024-01-01"):   # outside and inside the refresh window
-            self.assertEqual(import_log.api_skip_reason(db, self.T, "2025-01-01", SITE, "WEB", refresh_from),
-                             "rows from before the import log")
+        # API rows (no anonymised rows): the rule from before the log, per search type.
+        self.assertEqual(import_log.api_skip_reason(db, self.T, "2025-01-01", SITE, "WEB", "2026-09-01"),
+                         "imported before the import log")
+        self.assertIsNone(import_log.api_skip_reason(db, self.T, "2025-01-01", SITE, "IMAGE", "2026-09-01"))
+        self.assertIsNone(import_log.api_skip_reason(db, self.T, "2025-01-01", SITE, "WEB", "2024-01-01"))
         self.assertIsNone(import_log.api_skip_reason(db, self.T, "2025-01-02", SITE, "WEB", "2026-09-01"))
+        # Anonymised rows: BigQuery wrote the day, so the API never writes over it.
+        site_row(db, "2025-01-01", "", 1, 10, anonymised=1)
+        for search_type, refresh_from in (("WEB", "2024-01-01"), ("IMAGE", "2026-09-01")):
+            self.assertEqual(import_log.api_skip_reason(db, self.T, "2025-01-01", SITE, search_type, refresh_from),
+                             "BigQuery rows from before the import log")
 
     def test_bigquery_replaces_the_api_log_entries(self):
         db = new_db()

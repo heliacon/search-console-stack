@@ -9,8 +9,10 @@ Both pull scripts write to the same tables. The log decides which script may wri
   time Google saves the day, plus 1 for each revision). The BigQuery script imports the day again.
 - A successful import is logged even when it has no rows. So an empty day is not fetched again
   on each run.
-- A day with rows but no log entry is from a database made before the log. Its source is not
-  known, so the API script does not write over it. The BigQuery script imports it once.
+- A day with rows but no log entry is from a database made before the log. The BigQuery script
+  imports it once. The API script never writes anonymised-query rows, so if the day has them,
+  BigQuery wrote it and the API script does not write over it. Otherwise the API script uses
+  the rule from before the log: refresh recent days, and fetch a search type with no rows.
 
 The log does not change the report tables or the reports. basic_check.py shows a summary of it.
 """
@@ -45,14 +47,14 @@ def bigquery_source(project, dataset):
     return f"bigquery:{project}.{dataset}"
 
 
-def bigquery_needs_import(db, table, day, source, epoch_version, recent):
-    """True if the BigQuery script must import this day."""
+def bigquery_needs_import(db, table, day, site_url, source, epoch_version, recent):
+    """True if the BigQuery script must import this day for this property."""
     if recent:
         return True
     logged = db.execute(
         "SELECT MAX(epoch_version) FROM import_log "
-        "WHERE table_name=? AND data_date=? AND source=?",
-        (table, day, source),
+        "WHERE table_name=? AND data_date=? AND site_url=? AND source=?",
+        (table, day, site_url, source),
     ).fetchone()[0]
     return logged is None or (epoch_version or 0) > logged
 
@@ -85,9 +87,10 @@ def api_skip_reason(db, table, day, site_url, search_type, refresh_from):
         (table, day, site_url),
     ).fetchone()
     if not logged and db.execute(
-        f"SELECT 1 FROM {table} WHERE data_date=? AND site_url=? LIMIT 1", (day, site_url),
+        f"SELECT 1 FROM {table} WHERE data_date=? AND site_url=? AND is_anonymized_query=1 LIMIT 1",
+        (day, site_url),
     ).fetchone():
-        return "rows from before the import log"   # possibly BigQuery rows: do not write over them
+        return "BigQuery rows from before the import log"
     if day >= refresh_from:
         return None
     if db.execute(
@@ -96,6 +99,11 @@ def api_skip_reason(db, table, day, site_url, search_type, refresh_from):
         (table, day, site_url, search_type),
     ).fetchone():
         return "imported before"
+    if not logged and db.execute(
+        f"SELECT 1 FROM {table} WHERE data_date=? AND site_url=? AND search_type=? LIMIT 1",
+        (day, site_url, search_type),
+    ).fetchone():
+        return "imported before the import log"
     return None
 
 

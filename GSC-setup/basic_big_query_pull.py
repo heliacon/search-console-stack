@@ -132,6 +132,17 @@ def main():
         for row in published:
             available[row["namespace"]][row["data_date"]] = row["epoch_version"]
 
+        # Check SITE_URL against the latest day of the export before anything is
+        # written, so a wrong setting changes nothing.
+        latest = max(available["searchdata_site_impression"], default=None)
+        if latest:
+            found = {row["site_url"] for row in client.query(
+                f"SELECT DISTINCT site_url FROM `{PROJECT}.{DATASET}.searchdata_site_impression` "
+                "WHERE data_date=@day", job_config=date_parameter(latest)).result()}
+            if found and found != {SITE_URL}:
+                raise ValueError(f"The export holds {sorted(found)}, not SITE_URL "
+                                 f"{SITE_URL!r}. Set SITE_URL.")
+
         for table in ("searchdata_url_impression", "searchdata_site_impression"):
             query = SQL[table].format(project=PROJECT, dataset=DATASET)
             for day in sorted(available[table]):
@@ -139,7 +150,7 @@ def main():
                 # replaced), if Google revised it, or if it is recent.
                 epoch_version = available[table][day]
                 recent = dt.date.fromisoformat(day) >= end - dt.timedelta(days=REFRESH_DAYS - 1)
-                if not import_log.bigquery_needs_import(db, table, day, source,
+                if not import_log.bigquery_needs_import(db, table, day, SITE_URL, source,
                                                         epoch_version, recent):
                     continue
 

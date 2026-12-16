@@ -58,18 +58,23 @@ def fake_google_modules(epochs, data_queries, empty_days=()):
                 rows = [{"data_date": d, "namespace": ns, "epoch_version": e}
                         for d, e in epochs.items() if p["start"] <= d <= p["end"]
                         for ns in ("searchdata_url_impression", "searchdata_site_impression")]
+            elif "DISTINCT site_url" in sql:                     # the SITE_URL check
+                rows = [] if p["day"] in empty_days else [{"site_url": SITE}]
             else:
                 day = p["day"]
                 data_queries.append(day)
                 if day in empty_days:
                     rows = []
                 elif "searchdata_site_impression" in sql:
-                    values = (day, SITE, "bq-query", 0, "gbr", "WEB", "DESKTOP", 200, 20, 400.0)
-                    rows = [dict(zip(SITE_COLUMNS, values))]
+                    # A real export has anonymised-query rows; the API never writes them.
+                    rows = [dict(zip(SITE_COLUMNS, v)) for v in (
+                        (day, SITE, "bq-query", 0, "gbr", "WEB", "DESKTOP", 200, 20, 400.0),
+                        (day, SITE, "", 1, "gbr", "WEB", "DESKTOP", 5, 0, 10.0))]
                 else:
-                    values = (day, SITE, "https://example.com/a", "bq-query", 0, 0, "gbr", "WEB", "DESKTOP",
-                              200, 20, 400.0)
-                    rows = [dict(zip(URL_COLUMNS, values))]
+                    rows = [dict(zip(URL_COLUMNS, v)) for v in (
+                        (day, SITE, "https://example.com/a", "bq-query", 0, 0, "gbr", "WEB", "DESKTOP",
+                         200, 20, 400.0),
+                        (day, SITE, "https://example.com/a", "", 1, 0, "gbr", "WEB", "DESKTOP", 5, 0, 10.0))]
             return types.SimpleNamespace(result=lambda **_: rows)
 
     bigquery = types.ModuleType("google.cloud.bigquery")
@@ -192,6 +197,16 @@ class PullScripts(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_bigquery(site_url="sc-domain:other.com")
         self.assertEqual(self.site_clicks(), {d: 10 for d in self.DAYS})
+
+    def test_a_wrong_site_url_is_refused_before_anything_is_written(self):
+        self.empty_days.add("2025-01-01")                                      # an empty day comes first
+        self.epochs["2025-01-03"] = 0                                          # the latest day has rows
+        self.DAYS = ("2025-01-01", "2025-01-03")
+        with self.assertRaises(ValueError):
+            self.run_bigquery(site_url="sc-domain:other.com")
+        self.assertEqual(self.data_queries, [])
+        self.run_bigquery()                                                    # corrected: every day imported
+        self.assertEqual(sorted(set(self.data_queries)), ["2025-01-01", "2025-01-02", "2025-01-03"])
 
     def test_the_database_is_readable_by_its_owner_only(self):
         self.run_api()
