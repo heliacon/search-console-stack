@@ -269,6 +269,8 @@ Created and maintained by **Pete Dainty**, software developer, search engine arc
 
 Former Senior Director, Search Architect at eBay and Global Head of SEO at eBay and Hotels.com (Expedia Group). Named co-inventor on two US patents covering network address management and URL standardisation technology.
 
+[![ORCID](https://img.shields.io/badge/ORCID-0009--0009--1796--5064-A6CE39?logo=orcid&logoColor=white)](https://orcid.org/0009-0009-1796-5064)
+
 ### Further reading
 
 - [Three Ways to Connect AI Agents to Google Search Console Data](https://medium.com/@petedainty/three-ways-to-give-your-ai-agent-google-search-console-data-5b25c04136e7) — accompanying article explaining the architectural approaches and trade-offs.
