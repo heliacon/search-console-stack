@@ -153,6 +153,7 @@ def main():
         end = min(end, dt.date.fromisoformat(END_DATE))
 
     with sqlite3.connect(DB_FILE) as db:
+        os.chmod(DB_FILE, 0o600)   # your search data: readable by you only, like token.json
         db.executescript(SCHEMA)
         for table, api_search_types in (
             ("searchdata_url_impression", SEARCH_TYPES),

@@ -12,6 +12,17 @@ a change.
 - SQL reports for site level and page level analysis.
 - A one step installer for macOS, Linux and Windows.
 
+## Use it with a coding agent
+
+You can hand the whole setup to a coding agent (Claude Code, Codex, Cursor or similar). Point the agent at this
+repository and tell it to follow `AGENTS.md`, for example:
+
+> Clone https://github.com/heliacon/search-console-stack and follow AGENTS.md to set up my Search Console reports.
+
+`AGENTS.md` gives the agent the steps in order: what to ask you, how to install, where your credentials go, how
+to pull the data and how to run the reports on the local copy or in BigQuery. It also gives the rules the agent
+must keep: read-only access, and no credentials or search data in any commit.
+
 ## How it works
 
 The pull scripts write the same table names and column names that the Big Query
@@ -64,6 +75,20 @@ Put your Google credentials in the `GSC-setup` folder:
 The `.gitignore` file excludes these, the `token.json` file and the `*.db`
 files. Never commit them.
 
+## Your data
+
+- **Where it is.** The pull scripts write your Search Console data to `GSC-setup/gsc.db` on your own machine.
+  It holds your queries, pages, clicks and impressions. Nothing is sent anywhere else.
+- **Who can read it.** The scripts make `gsc.db` and `token.json` readable by you only.
+- **What is never committed.** `.gitignore` excludes the database, the credential files (`client_secret.json`,
+  `service_account.json`, `credentials.json`, `token.json`), `.env` files and data exports (`*.csv`, `*.tsv`,
+  `*.xlsx`, `*.parquet`).
+- **The least access the scripts need.**
+  - API path: the OAuth sign-in asks for Search Console **read-only** access (`webmasters.readonly`). Your Google
+    account must be a user of the property.
+  - BigQuery path: give the service account **BigQuery Data Viewer** on the export dataset and **BigQuery Job
+    User** on the project. It needs nothing more.
+
 ## Get the data
 
 1. Open `GSC-setup/basic_gsc_pull.py` (API) or `GSC-setup/basic_big_query_pull.py`
@@ -87,11 +112,39 @@ the report:
 - For page-level reports, the `url` pattern, for example
   `https://example.com/blog/%`.
 
+### On the local copy
+
 Run a report against the local database with the `sqlite3` tool:
 
 ```
 sqlite3 GSC-setup/gsc.db < queries/site/site_overview.sql
 ```
+
+### Directly in BigQuery
+
+If you have the Search Console bulk export, you can run the same reports in BigQuery without a local copy.
+
+1. Open the BigQuery console in the project that holds the export. The export dataset is `searchconsole`
+   unless you named it differently.
+2. Paste the report and make two changes:
+   - Give the table its full name in backticks:
+     `` `your-project.searchconsole.searchdata_site_impression` ``
+     (or `searchdata_url_impression` for page-level reports).
+   - In the trend reports only, change `strftime` to `FORMAT_DATE`. Each trend report has a comment with the
+     exact change.
+3. Keep the `data_date` filter. The export tables are partitioned by date, so the filter limits how much data
+   the query reads, and so what it costs. BigQuery shows the amount before you run the query.
+
+To run a report from the command line with the `bq` tool:
+
+```
+sed -E 's/(searchdata_[a-z_]+)/`your-project.searchconsole.\1`/' \
+  queries/site/site_overview.sql \
+  | bq query --use_legacy_sql=false
+```
+
+`url_appearance_breakdown` runs in BigQuery only, because the local copy does not keep the search-appearance
+columns.
 
 ## The reports
 
@@ -163,6 +216,7 @@ Site-level reports read `searchdata_site_impression`. Page-level reports read
 ## Layout
 
 ```
+AGENTS.md       step-by-step instructions for a coding agent
 GSC-setup/      the pull scripts and the check script
 queries/site/   site-level reports (trends/ and comparisons/ inside)
 queries/url/    page-level reports (trends/ and comparisons/ inside)

@@ -15,6 +15,7 @@ values of these columns together. Each day then agrees with the core-column
 schema below.
 """
 import datetime as dt
+import os
 import sqlite3
 from google.cloud import bigquery
 from google.oauth2 import service_account
@@ -102,6 +103,7 @@ def main():
         end = min(end, dt.date.fromisoformat(END_DATE))
 
     with sqlite3.connect(DB_FILE) as db:
+        os.chmod(DB_FILE, 0o600)   # your search data: readable by you only
         db.executescript(SCHEMA)
         # ExportLog shows the day that each namespace published. The script queries
         # only the days that exist. It does not query a gap again.
