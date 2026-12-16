@@ -1,4 +1,5 @@
--- The page and query pairs at position 11 to 20 with many impressions.
+-- The page and query pairs at an average position of more than 10, up to 20, with
+-- many impressions.
 -- These pairs are close to page one. A small gain in rank can add clicks.
 -- Edit the url pattern for your canonical host. This query removes the
 -- anonymised-query rows.
@@ -14,7 +15,8 @@ WHERE site_url = 'sc-domain:example.com'
   AND url LIKE 'https://example.com/blog/%'
   AND is_anonymized_query = FALSE
 GROUP BY url, query
-HAVING SUM(sum_position)/NULLIF(SUM(impressions),0)+1 BETWEEN 11 AND 20
+HAVING SUM(sum_position)/NULLIF(SUM(impressions),0)+1 > 10
+   AND SUM(sum_position)/NULLIF(SUM(impressions),0)+1 <= 20
    AND SUM(impressions) >= 50
 ORDER BY SUM(impressions) DESC
 LIMIT 100;

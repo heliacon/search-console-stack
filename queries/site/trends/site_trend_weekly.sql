@@ -1,7 +1,8 @@
--- The weekly totals.
--- For BigQuery, change strftime to FORMAT_DATE('%Y-%W', data_date).
-SELECT strftime('%Y-%W', data_date) AS year_week,
-       MIN(data_date) AS week_start,
+-- The weekly totals. A week starts on Monday, also across the end of a year.
+-- A week at either end of the date range can be part of a week.
+-- For BigQuery, change DATE(data_date, '-6 days', 'weekday 1') to
+-- DATE_TRUNC(data_date, WEEK(MONDAY)).
+SELECT DATE(data_date, '-6 days', 'weekday 1') AS week_start,
        SUM(clicks) AS clicks,
        SUM(impressions) AS impressions,
        ROUND(1.0*SUM(clicks)/NULLIF(SUM(impressions),0), 4) AS ctr,

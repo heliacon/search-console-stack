@@ -87,8 +87,8 @@ sqlite3 GSC-setup/gsc.db < queries/site/site_overview.sql
 ```
 
 In BigQuery: give the table its full name in backticks, for example
-`` `your-project.searchconsole.searchdata_site_impression` ``, and in the trend reports change `strftime` to
-`FORMAT_DATE` (each trend report has a comment with the exact change). Keep the `data_date` filter, because it
+`` `your-project.searchconsole.searchdata_site_impression` ``, and in the trend reports change the date function
+(`FORMAT_DATE`, or `DATE_TRUNC` for weekly; each trend report has a comment with the exact change). Keep the `data_date` filter, because it
 limits how much data the query reads. With the `bq` tool:
 
 ```

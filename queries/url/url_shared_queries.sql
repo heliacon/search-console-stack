@@ -1,7 +1,9 @@
--- The pages that compete for the same query (cannibalisation).
--- For each query that has more than one page, this query lists every page.
--- Two or more pages for one query can divide the ranking. This query removes the
--- anonymised-query rows.
+-- The queries for which Google showed more than one of your pages.
+-- For each such query, this query lists every page. More than one page for a query
+-- is not a problem on its own: it is often correct (for example, a page and its
+-- section). Look at the pages before you act. If they cover the same need and
+-- their positions move against each other over time, they can compete
+-- (cannibalisation). This query removes the anonymised-query rows.
 WITH page_query AS (
   SELECT query, url,
          SUM(clicks) AS clicks,
@@ -14,7 +16,7 @@ WITH page_query AS (
     AND is_anonymized_query = FALSE
   GROUP BY query, url
 ),
-cannibalised AS (
+shared AS (
   -- Keep the queries that have more than one page and enough impressions.
   SELECT query
   FROM page_query
@@ -27,6 +29,6 @@ SELECT page_query.query,
        page_query.impressions,
        ROUND(page_query.avg_position, 2) AS avg_position
 FROM page_query
-JOIN cannibalised ON cannibalised.query = page_query.query
+JOIN shared ON shared.query = page_query.query
 ORDER BY page_query.query, page_query.impressions DESC
 LIMIT 200;

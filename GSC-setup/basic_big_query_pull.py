@@ -6,9 +6,10 @@ export in BigQuery. Only the table prefix is different. For BigQuery, use
 project.dataset.searchdata_url_impression.
 
 Run this script each day. If you use basic_gsc_pull.py first to get the history,
-this script writes each day again when its export is available. For each day, the
-last script to write wins. So BigQuery replaces the approximate API values with
-the correct values from the export.
+this script replaces each API day once with the export, which is exact. The import
+log (import_log.py) records each import, so this script also imports a day again
+when Google revises it (a higher epoch_version in ExportLog), and the API script
+never writes over a day that this script imported.
 
 The export has about 30 search-appearance (is_*) columns. This script adds the
 values of these columns together. Each day then agrees with the core-column
@@ -19,6 +20,8 @@ import os
 import sqlite3
 from google.cloud import bigquery
 from google.oauth2 import service_account
+
+import import_log
 
 # --- Change these settings ---
 PROJECT = "your-project-id"
@@ -105,34 +108,38 @@ def main():
     with sqlite3.connect(DB_FILE) as db:
         os.chmod(DB_FILE, 0o600)   # your search data: readable by you only
         db.executescript(SCHEMA)
-        # ExportLog shows the day that each namespace published. The script queries
-        # only the days that exist. It does not query a gap again.
+        import_log.ensure(db)
+        source = import_log.bigquery_source(PROJECT, DATASET)
+        # ExportLog shows the day that each namespace published, and its latest
+        # epoch_version (0 when first saved, plus 1 for each revision by Google).
+        # The script queries only the days that exist. It does not query a gap again.
         log_query = f"""
-            SELECT DISTINCT CAST(data_date AS STRING) AS data_date, namespace
+            SELECT CAST(data_date AS STRING) AS data_date, namespace,
+                   MAX(epoch_version) AS epoch_version
             FROM `{PROJECT}.{DATASET}.ExportLog`
             WHERE data_date BETWEEN @start AND @end
               AND namespace IN ('searchdata_url_impression', 'searchdata_site_impression')
+            GROUP BY 1, 2
         """
         log_config = bigquery.QueryJobConfig(query_parameters=[
             bigquery.ScalarQueryParameter("start", "DATE", START_DATE),
             bigquery.ScalarQueryParameter("end", "DATE", end.isoformat()),
         ])
         published = client.query(log_query, job_config=log_config).result()
-        available = {"searchdata_url_impression": set(),
-                     "searchdata_site_impression": set()}
+        available = {"searchdata_url_impression": {},
+                     "searchdata_site_impression": {}}
         for row in published:
-            available[row["namespace"]].add(row["data_date"])
+            available[row["namespace"]][row["data_date"]] = row["epoch_version"]
 
         for table in ("searchdata_url_impression", "searchdata_site_impression"):
             query = SQL[table].format(project=PROJECT, dataset=DATASET)
             for day in sorted(available[table]):
-                # Exports for older days do not change, so do not query a stored
-                # day again. Recent days can still change, so re-query them.
+                # Query a day if this dataset has not imported it (an API day is
+                # replaced), if Google revised it, or if it is recent.
+                epoch_version = available[table][day]
                 recent = dt.date.fromisoformat(day) >= end - dt.timedelta(days=REFRESH_DAYS - 1)
-                if not recent and db.execute(
-                    f"SELECT 1 FROM {table} WHERE data_date=? LIMIT 1",
-                    (day,),
-                ).fetchone():
+                if not import_log.bigquery_needs_import(db, table, day, source,
+                                                        epoch_version, recent):
                     continue
 
                 # Put the data in a temporary table first. If the BigQuery query
@@ -161,6 +168,9 @@ def main():
                             (day, site_url_value),
                         )
                     db.execute(f"INSERT INTO {table} SELECT * FROM staging")
+                    rows_by_site = dict(db.execute(
+                        "SELECT site_url, COUNT(*) FROM staging GROUP BY site_url").fetchall())
+                    import_log.record_bigquery(db, table, day, source, epoch_version, rows_by_site)
                     db.commit()
                 except Exception:
                     db.rollback()

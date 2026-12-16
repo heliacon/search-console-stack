@@ -5,9 +5,9 @@ column names as the BigQuery bulk export. So the queries in the queries folder
 operate on this local copy and on the export. Only the table prefix is different.
 
 Use this script to get about 16 months of history. Then run
-basic_big_query_pull.py each day. The two scripts write the same tables. For
-each day, the last script to write wins. So BigQuery becomes the data source
-after its export is available, because you continue to run it.
+basic_big_query_pull.py each day. The two scripts write the same tables.
+BigQuery always wins: the import log (import_log.py) stops this script writing
+over a day that BigQuery imported, and BigQuery replaces each API day once.
 
 Limitations of the API as a data source (the per-query reports are not affected):
   - The API gives an average position with rounding. This script calculates
@@ -24,6 +24,8 @@ import datetime as dt
 import os
 import sqlite3
 from googleapiclient.discovery import build
+
+import import_log
 
 # --- Change these settings ---
 SITE_URL = "sc-domain:example.com"
@@ -142,6 +144,10 @@ def download_day(client, day, api_search_type, level):
         if len(rows) < 25000:
             break
         offset += len(rows)
+    if len(results) >= import_log.API_ROW_CAP:
+        print(f"WARNING {day} {native_type} {level}: {len(results):,} rows is the API limit. "
+              "The API keeps only the top rows, so this day is incomplete. "
+              "The BigQuery export has every row.")
     return results
 
 
@@ -155,6 +161,7 @@ def main():
     with sqlite3.connect(DB_FILE) as db:
         os.chmod(DB_FILE, 0o600)   # your search data: readable by you only, like token.json
         db.executescript(SCHEMA)
+        import_log.ensure(db)
         for table, api_search_types in (
             ("searchdata_url_impression", SEARCH_TYPES),
             ("searchdata_site_impression", ("web", "image", "video", "news")),
@@ -174,12 +181,10 @@ def main():
                     current_day = dt.date.fromordinal(ordinal)
                     day = current_day.isoformat()
 
-                    # GSC data for older days does not change, so do not fetch it again.
-                    if current_day < refresh and db.execute(
-                        f"SELECT 1 FROM {table} WHERE data_date=? AND site_url=? "
-                        f"AND search_type=? LIMIT 1",
-                        (day, SITE_URL, native_type),
-                    ).fetchone():
+                    # Older days do not change, so do not fetch them again. Never
+                    # write over a day that BigQuery imported.
+                    if import_log.api_skip_reason(db, table, day, SITE_URL, native_type,
+                                                  refresh.isoformat()):
                         continue
 
                     records = download_day(client, day, api_search_type, level)
@@ -194,6 +199,8 @@ def main():
                         if records:
                             placeholders = ",".join("?" for _ in records[0])
                             db.executemany(f"INSERT INTO {table} VALUES ({placeholders})", records)
+                        # Log the import, also when the day has no rows.
+                        import_log.record_api(db, table, day, SITE_URL, native_type, len(records))
                     print(f"{day} {native_type} {level}: {len(records)} rows")
     print("Done:", DB_FILE)
 

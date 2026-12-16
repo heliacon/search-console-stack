@@ -73,15 +73,19 @@ in BigQuery. Only two things change for Big Query:
 
 - The table name gets the project and dataset prefix, for example
   `project.dataset.searchdata_url_impression`.
-- `strftime` becomes `FORMAT_DATE` in the trend reports. Each of those reports
+- The date functions change in the trend reports (`strftime` becomes `FORMAT_DATE`,
+  and the weekly reports use `DATE_TRUNC`). Each of those reports
   has a comment with the exact change.
 
 Use the API script to backfill up to 16 months of available history.
 Then run the BigQuery script regularly if bulk export is configured.
 
-Both scripts write to the same tables. For overlapping dates, the
-last script to write determines which data is retained. BigQuery
+Both scripts write to the same tables. For overlapping dates, BigQuery
+data takes precedence: it replaces API data for the same day, and the
+API script does not write over a day that BigQuery imported. BigQuery
 bulk export generally provides more comprehensive data than the API.
+A small `import_log` table records which source wrote each day;
+`basic_check.py` shows the mix and any days with no data.
 
 ## Requirements
 
@@ -176,7 +180,8 @@ If you have the Search Console bulk export, you can run the same reports in BigQ
    - Give the table its full name in backticks:
      `` `your-project.searchconsole.searchdata_site_impression` ``
      (or `searchdata_url_impression` for page-level reports).
-   - In the trend reports only, change `strftime` to `FORMAT_DATE`. Each trend report has a comment with the
+   - In the trend reports only, change the date function (`FORMAT_DATE`, or `DATE_TRUNC` for weekly). Each
+     trend report has a comment with the
      exact change.
 3. Keep the `data_date` filter. The export tables are partitioned by date, so the filter limits how much data
    the query reads, and so what it costs. BigQuery shows the amount before you run the query.
@@ -205,19 +210,19 @@ Site-level reports read `searchdata_site_impression`. Page-level reports read
 | `site_top_queries` | The top queries by clicks. |
 | `site_query_movers` | The queries with the largest rise or fall in clicks between two periods. |
 | `site_ctr_opportunities` | The page-one queries with many impressions and a low CTR. |
-| `site_striking_distance` | The queries at position 11 to 20 with many impressions. |
+| `site_striking_distance` | The queries at an average position of more than 10, up to 20, with many impressions. |
 | `site_position_buckets` | The count of queries in each ranking band. |
 | `site_search_type_breakdown` | The totals for each search type. |
 | `site_device_breakdown` | The totals for each device. |
 | `site_country_breakdown` | The totals for each country. |
 | `trends/site_trend_daily` | The daily totals with a 7-day moving average. |
-| `trends/site_trend_weekly` | The weekly totals. |
+| `trends/site_trend_weekly` | The weekly totals, for weeks that start on Monday. |
 | `trends/site_trend_monthly` | The monthly totals. |
 | `trends/site_trend_yearly` | The yearly totals. |
 | `comparisons/site_compare_wow` | Week over week totals. |
 | `comparisons/site_compare_mom` | Month over month totals. |
 | `comparisons/site_compare_yoy` | Year over year totals, for equal-length periods. |
-| `comparisons/site_new_lost_queries` | The new queries and the lost queries between two periods. |
+| `comparisons/site_new_lost_queries` | The queries that went from no clicks to clicks (new), or from clicks to no clicks (lost), between two periods. |
 
 ### Page-level (`queries/url/`)
 
@@ -227,21 +232,21 @@ Site-level reports read `searchdata_site_impression`. Page-level reports read
 | `url_queries_for_url` | The queries that bring traffic to a page or a folder. |
 | `url_page_query_pairs` | The top page and query pairs by clicks. |
 | `url_page_movers` | The pages with the largest rise or fall in clicks between two periods. |
-| `url_striking_distance` | The page and query pairs at position 11 to 20 with many impressions. |
-| `url_cannibalisation` | The queries where more than one page competes. |
+| `url_striking_distance` | The page and query pairs at an average position of more than 10, up to 20, with many impressions. |
+| `url_shared_queries` | The queries for which Google showed more than one of your pages. Look at the pages before you call it cannibalisation. |
 | `url_discover_pages` | The Discover and Google News data for each page. |
 | `url_device_breakdown` | The totals for each device for a page or a folder. |
 | `url_country_breakdown` | The totals for each country for a page or a folder. |
 | `url_appearance_breakdown` | The clicks and impressions for each search appearance. BigQuery only, see below. |
 | `trends/url_trend_daily` | The daily totals for a page or a folder with a 7-day moving average. |
-| `trends/url_trend_weekly` | The weekly totals for a page or a folder. |
+| `trends/url_trend_weekly` | The weekly totals for a page or a folder, for weeks that start on Monday. |
 | `trends/url_trend_monthly` | The monthly totals for a page or a folder. |
 | `trends/url_trend_yearly` | The yearly totals for a page or a folder. |
-| `trends/url_footprint_trend` | The number of different queries and pages for each month. |
+| `trends/url_footprint_trend` | The number of different queries and pages for each month, with complete clicks and impressions. |
 | `comparisons/url_compare_wow` | Week over week totals for a page or a folder. |
 | `comparisons/url_compare_mom` | Month over month totals for a page or a folder. |
 | `comparisons/url_compare_yoy` | Year over year totals for a page or a folder, for equal-length periods. |
-| `comparisons/url_new_lost_pages` | The new pages and the lost pages between two periods. |
+| `comparisons/url_new_lost_pages` | The pages that went from no clicks to clicks (new), or from clicks to no clicks (lost), between two periods. |
 
 ## Things to know about the data
 
@@ -255,12 +260,23 @@ Site-level reports read `searchdata_site_impression`. Page-level reports read
 
 ```
 AGENTS.md       step-by-step instructions for a coding agent
-GSC-setup/      the pull scripts and the check script
+GSC-setup/      the pull scripts, the import log and the check script
+tests/          regression tests on synthetic data
 queries/site/   site-level reports (trends/ and comparisons/ inside)
 queries/url/    page-level reports (trends/ and comparisons/ inside)
 setup.sh        installer for macOS and Linux
 setup.ps1       installer for Windows
 requirements.txt the Python packages
+```
+
+## Tests
+
+The tests use synthetic data and need only Python. They run every local report, check the
+reports' edge cases (zero-click changes, weeks across a year end, positions near 10 and 20,
+anonymised rows) and run both pull scripts with fake Google clients:
+
+```
+python3 -m unittest discover tests
 ```
 
 ## Author
