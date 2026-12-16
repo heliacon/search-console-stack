@@ -1,16 +1,43 @@
 # Search Console Stack
 
-A reporting stack for Google Search Console. It keeps a local copy of your
-Search Console data in the same schema as the BigQuery bulk export and it comes
-with ready made SQL reports that run on the local copy and on the export without
-a change.
+An open source, local first analytics toolkit for Google Search Console, built by Pete Dainty.
+
+Collect, store and analyse your Google Search Console data using Python, SQLite, BigQuery and reusable SQL reports.
+
+Designed for SEO practitioners, developers, data analysts and AI coding agents who want direct access to their search performance data without depending on third party SEO platforms or dedicated MCP servers.
+
+## Why this exists
+
+You don't necessarily need another MCP server, commercial SEO tool or API wrapper to give an AI agent access to your Google Search Console data.
+
+By storing the data in a standard database and providing a set of reusable SQL queries, you can:
+
+- Retain your own historical Search Console data.
+- Analyse your data using conventional SQL.
+- Give AI coding agents access to a local database.
+- Inspect, modify and extend the reporting logic yourself.
+- Reduce unnecessary API calls and external dependencies.
+- Use the same underlying reporting approach across SQLite and BigQuery.
+
+The SQL reports are intended as building blocks rather than a comprehensive SEO reporting platform. Use them directly, adapt them to your needs or build your own reports on top of them.
+
+## Background and further reading
+
+This project accompanies my article exploring different approaches to giving AI agents access to Google Search Console data:
+
+[Three Ways to Connect AI Agents to Google Search Console Data — Pete Dainty](https://medium.com/@petedainty/three-ways-to-give-your-ai-agent-google-search-console-data-5b25c04136e7)
+
+The article discusses third-party MCP servers, BigQuery integration and local-first data architectures.
 
 ## What you get
 
-- A local SQLite database that mirrors the native Big Query bulk export schema.
-- Two pull scripts: one for the Search Console API, one for the Big Query export.
-- SQL reports for site level and page level analysis.
-- A one step installer for macOS, Linux and Windows.
+- A local SQLite database using a subset of Google's native Search Console BigQuery export schema.
+- Python scripts for collecting data from the Google Search Console API and BigQuery bulk export.
+- Site level and URL level SQL reports covering search performance, trends, ranking positions, CTR and period comparisons.
+- Reusable SQL that can be adapted for SQLite and BigQuery.
+- Instructions for AI coding agents in [AGENTS.md](AGENTS.md).
+- Installation scripts for macOS, Linux and Windows.
+- MIT-licensed source code that you can inspect, modify and extend.
 
 ## Use it with a coding agent
 
@@ -25,6 +52,20 @@ must keep: read-only access, and no credentials or search data in any commit.
 
 ## How it works
 
+```mermaid
+flowchart TD
+    A[Google Search Console API] --> B[Python API Pull Script]
+    C[Search Console BigQuery Bulk Export] --> D[Python BigQuery Pull Script]
+    B --> E[(Local SQLite Database)]
+    D --> E
+    E --> F[Reusable SQL Reports]
+    C --> G[BigQuery SQL Reports]
+    E --> H[AI Coding Agents]
+    F --> I[SEO Analysis and Reporting]
+    G --> I
+    H --> I
+```
+
 The pull scripts write the same table names and column names that the Big Query
 bulk export uses (`searchdata_site_impression` and `searchdata_url_impression`).
 So the reports in `queries/` run on the local SQLite database and on the export
@@ -35,10 +76,12 @@ in BigQuery. Only two things change for Big Query:
 - `strftime` becomes `FORMAT_DATE` in the trend reports. Each of those reports
   has a comment with the exact change.
 
-Use the API script to backfill about 16 months of history. Then run the
-Big Query script each day. The two scripts write the same tables. For each day,
-the last script to write wins, so Big Query replaces the API figures with the
-exact export figures as it becomes available.
+Use the API script to backfill up to 16 months of available history.
+Then run the BigQuery script regularly if bulk export is configured.
+
+Both scripts write to the same tables. For overlapping dates, the
+last script to write determines which data is retained. BigQuery
+bulk export generally provides more comprehensive data than the API.
 
 ## Requirements
 
@@ -77,9 +120,12 @@ files. Never commit them.
 
 ## Your data
 
-- **Where it is.** The pull scripts write your Search Console data to `GSC-setup/gsc.db` on your own machine.
-  It holds your queries, pages, clicks and impressions. Nothing is sent anywhere else.
-- **Who can read it.** The scripts make `gsc.db` and `token.json` readable by you only.
+- **Where it is.** The pull scripts write your Search Console data
+  to `GSC-setup/gsc.db` on your own machine. The scripts do not
+  transmit the retrieved data to third party analytics services.
+- **Who can read it.** Keep your database and credentials private.
+  If you give an AI agent access to your database, its access and
+  data handling depend on the agent and its configuration.
 - **What is never committed.** `.gitignore` excludes the database, the credential files (`client_secret.json`,
   `service_account.json`, `credentials.json`, `token.json`), `.env` files and data exports (`*.csv`, `*.tsv`,
   `*.xlsx`, `*.parquet`).
@@ -199,19 +245,11 @@ Site-level reports read `searchdata_site_impression`. Page-level reports read
 
 ## Things to know about the data
 
-- **Average position** is `SUM(sum_top_position or sum_position) / SUM(impressions) + 1`.
-  The export stores a summed zero-based position, so a plain average would be wrong.
-- **Anonymised queries.** Google hides rare queries. The per-query reports drop
-  the anonymised rows so each query is a real string. The totals and trends keep
-  all rows, so they are complete.
-- **The API is approximate.** The API gives an average position with rounding and
-  it omits the anonymised queries. The Big Query export is exact. So the API
-  backfill is a little low until the export writes the same day.
-- **Search appearance is Big Query only.** The export has about 30 search-appearance
-  (`is_*`) columns, for rich results. The local copy and the API do not keep them,
-  so `url_appearance_breakdown` runs on the export only.
-- **Discover and Google News** have no query dimension, so those surfaces are
-  page-level only.
+- **API limitations.** The Search Console API does not guarantee the return of every data row. Anonymised queries, aggregation behaviour and API limits can affect reporting completeness.
+- **BigQuery bulk export.** The bulk export provides more comprehensive data than the Search Analytics API, but remains subject to Google's privacy filtering and reporting rules.
+- **Historical backfill.** The API can be used to populate available historical data. BigQuery exports can subsequently replace overlapping dates. Differences between these sources should be considered when comparing reporting periods.
+- **SQL compatibility.** The reports share a common schema and reporting logic. Some syntax changes are required between SQLite and BigQuery.
+- **Site level and URL level aggregation.** These datasets use different aggregation methods and should not be treated as interchangeable when calculating impressions, CTR or average position.
 
 ## Layout
 
@@ -224,6 +262,25 @@ setup.sh        installer for macOS and Linux
 setup.ps1       installer for Windows
 requirements.txt the Python packages
 ```
+
+## Author
+
+Created and maintained by **Pete Dainty**, software developer, search engine architect and independent technical SEO researcher.
+
+Former Senior Director, Search Architect at eBay and Global Head of SEO at eBay and Hotels.com (Expedia Group). Named co-inventor on two US patents covering network address management and URL standardisation technology.
+
+### Further reading
+
+- [Three Ways to Connect AI Agents to Google Search Console Data](https://medium.com/@petedainty/three-ways-to-give-your-ai-agent-google-search-console-data-5b25c04136e7) — accompanying article explaining the architectural approaches and trade-offs.
+- [Medium — Research and articles](https://medium.com/@petedainty/about)
+- [LinkedIn — Professional background](https://www.linkedin.com/in/petedainty/)
+- [GitHub — Software and research projects](https://github.com/heliacon)
+
+## Citation
+
+If you use Search Console Stack in your research, articles, presentations or software projects, please consider citing it.
+
+See [CITATION.cff](CITATION.cff) for citation metadata.
 
 ## Licence
 
