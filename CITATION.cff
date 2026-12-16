@@ -5,6 +5,7 @@ type: software
 authors:
   - family-names: Dainty
     given-names: Pete
+    orcid: "https://orcid.org/0009-0009-1796-5064"
 repository-code: "https://github.com/heliacon/search-console-stack"
 url: "https://github.com/heliacon/search-console-stack"
 license: MIT
