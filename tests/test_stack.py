@@ -179,7 +179,9 @@ class ImportLog(unittest.TestCase):
         self.assertEqual(import_log.api_skip_reason(db, self.T, "2025-01-01", SITE, "WEB", "2026-09-01"),
                          "imported before the import log")
         self.assertIsNone(import_log.api_skip_reason(db, self.T, "2025-01-01", SITE, "IMAGE", "2026-09-01"))
-        self.assertIsNone(import_log.api_skip_reason(db, self.T, "2025-01-01", SITE, "WEB", "2024-01-01"))
+        # Inside the refresh window too: the rows may be BigQuery's from a quiet day.
+        self.assertEqual(import_log.api_skip_reason(db, self.T, "2025-01-01", SITE, "WEB", "2024-01-01"),
+                         "imported before the import log")
         self.assertIsNone(import_log.api_skip_reason(db, self.T, "2025-01-02", SITE, "WEB", "2026-09-01"))
         # Anonymised rows: BigQuery wrote the day, so the API never writes over it.
         site_row(db, "2025-01-01", "", 1, 10, anonymised=1)

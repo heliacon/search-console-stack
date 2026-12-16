@@ -134,11 +134,15 @@ def main():
 
         # Check SITE_URL against the latest day of the export before anything is
         # written, so a wrong setting changes nothing.
+        # If the latest day has no rows, check the whole date range (one larger query).
         latest = max(available["searchdata_site_impression"], default=None)
         if latest:
+            check = f"SELECT DISTINCT site_url FROM `{PROJECT}.{DATASET}.searchdata_site_impression` "
             found = {row["site_url"] for row in client.query(
-                f"SELECT DISTINCT site_url FROM `{PROJECT}.{DATASET}.searchdata_site_impression` "
-                "WHERE data_date=@day", job_config=date_parameter(latest)).result()}
+                check + "WHERE data_date=@day", job_config=date_parameter(latest)).result()}
+            if not found:
+                found = {row["site_url"] for row in client.query(
+                    check + "WHERE data_date BETWEEN @start AND @end", job_config=log_config).result()}
             if found and found != {SITE_URL}:
                 raise ValueError(f"The export holds {sorted(found)}, not SITE_URL "
                                  f"{SITE_URL!r}. Set SITE_URL.")

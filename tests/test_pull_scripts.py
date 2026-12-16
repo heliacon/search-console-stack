@@ -59,7 +59,8 @@ def fake_google_modules(epochs, data_queries, empty_days=()):
                         for d, e in epochs.items() if p["start"] <= d <= p["end"]
                         for ns in ("searchdata_url_impression", "searchdata_site_impression")]
             elif "DISTINCT site_url" in sql:                     # the SITE_URL check
-                rows = [] if p["day"] in empty_days else [{"site_url": SITE}]
+                days = [p["day"]] if "day" in p else [d for d in epochs if p["start"] <= d <= p["end"]]
+                rows = [{"site_url": SITE}] if any(d not in empty_days for d in days) else []
             else:
                 day = p["day"]
                 data_queries.append(day)
@@ -207,6 +208,21 @@ class PullScripts(unittest.TestCase):
         self.assertEqual(self.data_queries, [])
         self.run_bigquery()                                                    # corrected: every day imported
         self.assertEqual(sorted(set(self.data_queries)), ["2025-01-01", "2025-01-02", "2025-01-03"])
+
+    def test_a_wrong_site_url_is_refused_when_the_latest_day_is_empty(self):
+        self.empty_days.add("2025-01-02")                                      # the latest day has no rows
+        with self.assertRaises(ValueError):
+            self.run_bigquery(site_url="sc-domain:other.com")
+        self.assertEqual(self.data_queries, [])
+
+    def test_api_does_not_write_over_quiet_bigquery_days_from_before_the_log(self):
+        self.run_bigquery()
+        with sqlite3.connect(self.db_file) as db:
+            db.execute("DROP TABLE import_log")
+            for table in ("searchdata_site_impression", "searchdata_url_impression"):
+                db.execute(f"DELETE FROM {table} WHERE is_anonymized_query=1")   # a quiet day
+        self.run_api()                                                         # all days are in its refresh window
+        self.assertEqual(self.site_clicks(), {d: 20 for d in self.DAYS})
 
     def test_the_database_is_readable_by_its_owner_only(self):
         self.run_api()

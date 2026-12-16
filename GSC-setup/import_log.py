@@ -11,8 +11,9 @@ Both pull scripts write to the same tables. The log decides which script may wri
   on each run.
 - A day with rows but no log entry is from a database made before the log. The BigQuery script
   imports it once. The API script never writes anonymised-query rows, so if the day has them,
-  BigQuery wrote it and the API script does not write over it. Otherwise the API script uses
-  the rule from before the log: refresh recent days, and fetch a search type with no rows.
+  BigQuery wrote it and the API script does not write over it. Otherwise the API script fetches
+  only the search types with no rows. It does not refresh those days, because a BigQuery day can
+  also have no anonymised rows (a quiet day).
 
 The log does not change the report tables or the reports. basic_check.py shows a summary of it.
 """
@@ -91,6 +92,11 @@ def api_skip_reason(db, table, day, site_url, search_type, refresh_from):
         (day, site_url),
     ).fetchone():
         return "BigQuery rows from before the import log"
+    if not logged and db.execute(
+        f"SELECT 1 FROM {table} WHERE data_date=? AND site_url=? AND search_type=? LIMIT 1",
+        (day, site_url, search_type),
+    ).fetchone():
+        return "imported before the import log"
     if day >= refresh_from:
         return None
     if db.execute(
@@ -99,11 +105,6 @@ def api_skip_reason(db, table, day, site_url, search_type, refresh_from):
         (table, day, site_url, search_type),
     ).fetchone():
         return "imported before"
-    if not logged and db.execute(
-        f"SELECT 1 FROM {table} WHERE data_date=? AND site_url=? AND search_type=? LIMIT 1",
-        (day, site_url, search_type),
-    ).fetchone():
-        return "imported before the import log"
     return None
 
 
