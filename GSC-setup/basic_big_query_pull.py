@@ -26,6 +26,7 @@ import import_log
 # --- Change these settings ---
 PROJECT = "your-project-id"
 DATASET = "searchconsole"
+SITE_URL = "sc-domain:example.com"   # the property that this export belongs to
 START_DATE = "2025-01-01"
 END_DATE = ""              # optional "YYYY-MM-DD" to limit the range; "" = up to today-3
 DB_FILE = "gsc.db"
@@ -156,21 +157,21 @@ def main():
                         db.execute(f"INSERT INTO staging VALUES ({placeholders})", values)
                         count += 1
 
-                    # Replace the full day for each property in this export. The
-                    # staging table holds every search type for the day, so a
-                    # delete by day and property also removes a slice that dropped
-                    # to zero. The script does not change the other properties or
-                    # the other days.
-                    properties = db.execute("SELECT DISTINCT site_url FROM staging").fetchall()
-                    for (site_url_value,) in properties:
-                        db.execute(
-                            f"DELETE FROM {table} WHERE data_date=? AND site_url=?",
-                            (day, site_url_value),
-                        )
+                    other = db.execute(
+                        "SELECT DISTINCT site_url FROM staging WHERE site_url<>?", (SITE_URL,)
+                    ).fetchone()
+                    if other:
+                        raise ValueError(f"The export holds the property {other[0]!r}, "
+                                         f"not SITE_URL {SITE_URL!r}. Set SITE_URL.")
+                    # Replace the full day for this property, also when the export
+                    # has no rows for it. The staging table holds every search type
+                    # for the day, so a delete by day and property also removes a
+                    # slice that dropped to zero. Other properties and days do not change.
+                    db.execute(f"DELETE FROM {table} WHERE data_date=? AND site_url=?",
+                               (day, SITE_URL))
                     db.execute(f"INSERT INTO {table} SELECT * FROM staging")
-                    rows_by_site = dict(db.execute(
-                        "SELECT site_url, COUNT(*) FROM staging GROUP BY site_url").fetchall())
-                    import_log.record_bigquery(db, table, day, source, epoch_version, rows_by_site)
+                    import_log.record_bigquery(db, table, day, SITE_URL, source,
+                                               epoch_version, count)
                     db.commit()
                 except Exception:
                     db.rollback()

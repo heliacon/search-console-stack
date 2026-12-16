@@ -37,7 +37,7 @@ class FakeApiClient:
         return FakeSearchAnalytics()
 
 
-def fake_google_modules(epochs, data_queries):
+def fake_google_modules(epochs, data_queries, empty_days=()):
     """Fake google.cloud.bigquery and google.oauth2.service_account modules.
     epochs: {day: epoch_version} that ExportLog reports. data_queries: a list that logs each data query."""
     class Param:
@@ -61,7 +61,9 @@ def fake_google_modules(epochs, data_queries):
             else:
                 day = p["day"]
                 data_queries.append(day)
-                if "searchdata_site_impression" in sql:
+                if day in empty_days:
+                    rows = []
+                elif "searchdata_site_impression" in sql:
                     values = (day, SITE, "bq-query", 0, "gbr", "WEB", "DESKTOP", 200, 20, 400.0)
                     rows = [dict(zip(SITE_COLUMNS, values))]
                 else:
@@ -111,21 +113,23 @@ class PullScripts(unittest.TestCase):
         self.db_file = str(pathlib.Path(self.tmp.name) / "gsc.db")
         self.data_queries = []
         self.epochs = {d: 0 for d in self.DAYS}
+        self.empty_days = set()
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def run_api(self):
-        api = load("basic_gsc_pull", fake_google_modules(self.epochs, self.data_queries))
+        api = load("basic_gsc_pull", fake_google_modules(self.epochs, self.data_queries, self.empty_days))
         api.SITE_URL, api.START_DATE, api.END_DATE, api.DB_FILE = SITE, self.DAYS[0], self.DAYS[-1], self.db_file
         api.connect_google = lambda: FakeApiClient()
         with mock.patch("builtins.print"):
             api.main()
 
-    def run_bigquery(self):
-        bq = load("basic_big_query_pull", fake_google_modules(self.epochs, self.data_queries))
+    def run_bigquery(self, dataset="searchconsole", refresh_days=0, site_url=SITE):
+        bq = load("basic_big_query_pull", fake_google_modules(self.epochs, self.data_queries, self.empty_days))
         bq.START_DATE, bq.END_DATE, bq.DB_FILE = self.DAYS[0], self.DAYS[-1], self.db_file
-        bq.REFRESH_DAYS = 0   # no "recent" days, so the skip rules decide every day
+        bq.DATASET, bq.SITE_URL = dataset, site_url
+        bq.REFRESH_DAYS = refresh_days   # 0: no "recent" days, so the skip rules decide every day
         with mock.patch("builtins.print"):
             bq.main()
 
@@ -150,6 +154,44 @@ class PullScripts(unittest.TestCase):
         self.epochs["2025-01-01"] = 1                                          # Google revised one day
         self.run_bigquery()
         self.assertEqual(self.data_queries[4:], ["2025-01-01", "2025-01-01"])
+
+    def test_an_empty_export_day_removes_api_rows_and_the_api_does_not_write_back(self):
+        self.run_api()
+        self.empty_days.update(self.DAYS)
+        self.run_bigquery()
+        self.assertEqual(self.site_clicks(), {})
+        self.run_api()
+        self.assertEqual(self.site_clicks(), {})
+
+    def test_api_does_not_write_over_rows_in_a_database_from_before_the_log(self):
+        self.run_bigquery()
+        with sqlite3.connect(self.db_file) as db:
+            db.execute("DROP TABLE import_log")
+        self.run_api()                                                         # all days are in its refresh window
+        self.assertEqual(self.site_clicks(), {d: 20 for d in self.DAYS})
+
+    def test_two_datasets_for_one_property_do_not_import_again_each_run(self):
+        for dataset in ("old_export", "new_export", "old_export", "new_export"):
+            self.run_bigquery(dataset=dataset)
+        self.assertEqual(len(self.data_queries), 8)                            # 2 days x 2 tables x 2 datasets, once
+
+    def test_a_revised_day_that_comes_back_empty_loses_its_old_rows(self):
+        self.run_bigquery()
+        self.epochs["2025-01-01"] = 1
+        self.empty_days.add("2025-01-01")
+        self.run_bigquery()
+        self.assertEqual(self.site_clicks(), {"2025-01-02": 20})
+
+    def test_recent_days_are_imported_again_on_each_run(self):
+        self.run_bigquery(refresh_days=7)
+        self.run_bigquery(refresh_days=7)
+        self.assertEqual(len(self.data_queries), 8)
+
+    def test_an_export_for_another_property_is_refused_and_changes_nothing(self):
+        self.run_api()
+        with self.assertRaises(ValueError):
+            self.run_bigquery(site_url="sc-domain:other.com")
+        self.assertEqual(self.site_clicks(), {d: 10 for d in self.DAYS})
 
     def test_the_database_is_readable_by_its_owner_only(self):
         self.run_api()

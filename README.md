@@ -142,7 +142,9 @@ files. Never commit them.
 ## Get the data
 
 1. Open `GSC-setup/basic_gsc_pull.py` (API) or `GSC-setup/basic_big_query_pull.py`
-   (Big Query). Set `SITE_URL` or `PROJECT` and set the dates at the top.
+   (Big Query). Set the dates at the top, and `SITE_URL` (the property). For Big Query,
+   also set `PROJECT` and `DATASET`. The Big Query script stops with an error if the export
+   holds a different property.
 2. Run a pull, then check the result:
 
    ```

@@ -9,6 +9,8 @@ Both pull scripts write to the same tables. The log decides which script may wri
   time Google saves the day, plus 1 for each revision). The BigQuery script imports the day again.
 - A successful import is logged even when it has no rows. So an empty day is not fetched again
   on each run.
+- A day with rows but no log entry is from a database made before the log. Its source is not
+  known, so the API script does not write over it. The BigQuery script imports it once.
 
 The log does not change the report tables or the reports. basic_check.py shows a summary of it.
 """
@@ -21,7 +23,7 @@ CREATE TABLE IF NOT EXISTS import_log (
     source TEXT,               -- 'api' or 'bigquery:<project>.<dataset>'
     epoch_version INTEGER,     -- from ExportLog; NULL for the API
     row_count INTEGER, imported_at TEXT,
-    PRIMARY KEY (table_name, data_date, site_url, search_type)
+    PRIMARY KEY (table_name, data_date, site_url, search_type, source)
 );
 """
 ALL_TYPES = "ALL"
@@ -55,20 +57,18 @@ def bigquery_needs_import(db, table, day, source, epoch_version, recent):
     return logged is None or (epoch_version or 0) > logged
 
 
-def record_bigquery(db, table, day, source, epoch_version, rows_by_site):
-    """Log a BigQuery import. rows_by_site maps each property in the day's export to its row count."""
-    if not rows_by_site:
-        rows_by_site = {"": 0}   # the export published the day with no rows
-    for site_url, count in rows_by_site.items():
-        # The API entries for this day and property are replaced, like their rows.
-        db.execute(
-            "DELETE FROM import_log WHERE table_name=? AND data_date=? AND site_url=?",
-            (table, day, site_url),
-        )
-        db.execute(
-            "INSERT INTO import_log VALUES (?,?,?,?,?,?,?,?)",
-            (table, day, site_url, ALL_TYPES, source, epoch_version, count, _now()),
-        )
+def record_bigquery(db, table, day, site_url, source, epoch_version, count):
+    """Log a BigQuery import of one day for one property, also when it has no rows."""
+    # The API entries for this day and property are replaced, like their rows. The entries of
+    # other export datasets are kept, so two datasets for one property do not undo each other.
+    db.execute(
+        "DELETE FROM import_log WHERE table_name=? AND data_date=? AND site_url=? AND source='api'",
+        (table, day, site_url),
+    )
+    db.execute(
+        "INSERT OR REPLACE INTO import_log VALUES (?,?,?,?,?,?,?,?)",
+        (table, day, site_url, ALL_TYPES, source, epoch_version, count, _now()),
+    )
 
 
 def api_skip_reason(db, table, day, site_url, search_type, refresh_from):
@@ -80,18 +80,20 @@ def api_skip_reason(db, table, day, site_url, search_type, refresh_from):
     ).fetchone()
     if has_bigquery:
         return "BigQuery imported this day"
+    logged = db.execute(
+        "SELECT 1 FROM import_log WHERE table_name=? AND data_date=? AND site_url=?",
+        (table, day, site_url),
+    ).fetchone()
+    if not logged and db.execute(
+        f"SELECT 1 FROM {table} WHERE data_date=? AND site_url=? LIMIT 1", (day, site_url),
+    ).fetchone():
+        return "rows from before the import log"   # possibly BigQuery rows: do not write over them
     if day >= refresh_from:
         return None
     if db.execute(
         "SELECT 1 FROM import_log WHERE table_name=? AND data_date=? AND site_url=? "
         "AND search_type=?",
         (table, day, site_url, search_type),
-    ).fetchone():
-        return "imported before"
-    # A database from before the log: rows that are present count as imported.
-    if db.execute(
-        f"SELECT 1 FROM {table} WHERE data_date=? AND site_url=? AND search_type=? LIMIT 1",
-        (day, site_url, search_type),
     ).fetchone():
         return "imported before"
     return None

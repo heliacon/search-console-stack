@@ -61,7 +61,8 @@ writes `token.json`.
 ## Step 4: get the data (API and BigQuery-to-local paths)
 
 1. In `GSC-setup/basic_gsc_pull.py` (API), set `SITE_URL` and the dates at the top of the file. In
-   `GSC-setup/basic_big_query_pull.py` (BigQuery), set `PROJECT`, `DATASET` and the dates.
+   `GSC-setup/basic_big_query_pull.py` (BigQuery), set `PROJECT`, `DATASET`, `SITE_URL` (the property the
+   export belongs to) and the dates.
 2. Run the pull, then the check:
 
    ```
