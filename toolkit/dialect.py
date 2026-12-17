@@ -27,6 +27,14 @@ class Dialect:
             return f"REGEXP_CONTAINS({expr}, {self.string(pattern)})"
         return f"{expr} REGEXP {self.string(pattern)}"
 
+    def count_distinct(self, expr, approx=False):
+        """BigQuery with approx_distinct true: APPROX_COUNT_DISTINCT (HyperLogLog++, about 1% error). It uses less slot
+        time and memory on very large ranges but scans the same bytes, so it does not lower on-demand cost or the
+        cost_limit_gb check. Default exact, so both engines give the same counts."""
+        if self.engine == "bigquery" and approx:
+            return f"APPROX_COUNT_DISTINCT({expr})"
+        return f"COUNT(DISTINCT {expr})"
+
     @property
     def true(self):
         return "TRUE" if self.engine == "bigquery" else "1"

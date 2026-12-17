@@ -264,8 +264,9 @@ Site-level reports read `searchdata_site_impression`. Page-level reports read
 
 ```
 AGENTS.md       step-by-step instructions for a coding agent
-toolkit/        config-driven analysis reports and the runner (SQLite or BigQuery)
-skills/         the gsc-analysis skill for coding agents
+toolkit/        playbooks, named reports, the runner and the page renderer (SQLite or BigQuery)
+skills/         portable skills: search-console-data, gsc-analysis, seo-diagnosis, search-charts
+kb/             knowledge base for agents: glossary, worked example, mistakes
 GSC-setup/      the pull scripts, the import log and the check script
 tests/          regression tests on synthetic data
 queries/site/   site-level reports (trends/ and comparisons/ inside)
@@ -277,31 +278,48 @@ requirements.txt the Python packages
 
 ## The analysis toolkit
 
-`toolkit/` runs named, config-driven analyses on the local copy or directly on the BigQuery export, so the same
-question gives the same query and the same labelled answer every time.
+`toolkit/` answers analysis questions the same way every time, on the local copy or directly on the BigQuery export.
+Start from a **playbook**: a question maps to a fixed sequence of reports and fixed logic, and the result is a list of
+findings with their numbers and sources, and the limits next to them.
 
 ```
-cp toolkit/config.example.json toolkit/config.json   # fill in once per site (gitignored)
-python3 -m toolkit.run list
-python3 -m toolkit.run run contribution --start 2026-11-01 --end 2026-11-28 --compare yoy
+cp toolkit/config.example.json toolkit/config.json      # fill in once per site (gitignored)
+python3 -m toolkit.run playbooks                         # the questions each playbook answers
+python3 -m toolkit.run ask traffic_change --start 2026-11-03 --end 2026-11-30
+python3 -m toolkit.run render runs/<folder>              # report.html with charts and tables
 ```
 
-| Report | Answers |
+| Playbook | Answers |
 |---|---|
-| `overview` | clicks, impressions, CTR and position per day against the comparison period, from both tables (a cross-check) |
-| `contribution` | which page segments drove the change, split into an impressions part and a click-rate part |
-| `query_classes` | brand, non-brand and anonymised queries (set `brand_regex` in the config) |
-| `reach` | distinct pages and queries with impressions, by segment |
-| `outlier_days` | days far from the period's median, with the Google updates on those days |
-| `weekly` | the weekly trend, with Google updates, site events and known breaks attached |
+| `traffic_change` | why clicks went up or down: brand vs non-brand, segments, impressions vs click rate, reach, outlier days with a sensitivity check, Google updates in the window, last year's same change |
+| `update_impact` | whether a Google update coincided with a change: weekly trend with update bands, each update window against the days before it, top pages |
+| `yoy_health` | against the same weekdays last year: monthly series, brand split, segments, seasonality across three years |
+| `visibility` | whether the site shows for fewer pages and searches, against the previous period and last year |
 
-The rules it applies: one search type (default `WEB`), stated on every result; periods compared per day;
-`--compare yoy` goes back 364 days so the weekdays match; named excluded days only (`--exclude`); anonymised queries
-kept in totals. On BigQuery it dry-runs first, stops above `cost_limit_gb` (default 20 GB) and sets BigQuery's own
-byte cap. Each run is saved in `runs/` (gitignored) with the result, the query and a manifest.
+The named reports behind them (`python3 -m toolkit.run list`) run on their own too: `overview` (cross-checks both
+tables), `contribution`, `query_classes`, `reach`, `outlier_days`, `outlier_drivers`, `weekly`, `update_windows`,
+`yoy_monthly`, `seasonality`. Other commands: `sqlfile` runs a standard `queries/` report with the property filled in
+and the SQLite date functions translated for BigQuery; `record` and `check` keep known periods and flag changed totals;
+`refresh` runs the standard set on the latest data and lists the changes since the last refresh.
 
-Segments default to URL depth (home, one, two and three levels, paginated). Replace the patterns in your config with
-ones that match your site's page types. `skills/gsc-analysis/SKILL.md` gives a coding agent the same rules.
+The rules it applies: one search type (default `WEB`) stated on every result; per-day values over the days with data;
+year over year 364 days back so weekdays match; outlier days excluded only when named; anonymised queries kept in
+totals; Google updates reported as timing, not cause. On BigQuery it dry-runs every query, stops above
+`cost_limit_gb` (default 20 GB) and sets BigQuery's own byte cap. Each run is saved in `runs/` (gitignored).
+
+### Skills and knowledge base for agents
+
+The knowledge behind the toolkit is also written as portable skills in `skills/`, usable with any tool:
+
+| Skill | Holds |
+|---|---|
+| `search-console-data` | what the numbers are: tables, position maths, anonymised queries, API vs export, breaks |
+| `gsc-analysis` | how to run a question: playbook first, then reports, then SQL; setup questions; reporting |
+| `seo-diagnosis` | how to interpret a change, and the evidence each explanation needs |
+| `search-charts` | which chart answers which question, a validated palette, chart rules for search data |
+
+To use them in Claude Code, link or copy each folder into `~/.claude/skills/`. `kb/` is a short reading list for
+agents: a glossary, a worked example with a good and a bad answer, and the analysis mistakes to avoid.
 
 ## Tests
 

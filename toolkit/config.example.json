@@ -8,6 +8,7 @@
   "host": "<www.example.com, used by the segment patterns>",
   "default_search_type": "WEB",
   "cost_limit_gb": 20,
+  "approx_distinct": false,
   "periods": {
     "default_length_days": 28,
     "yoy_alignment_days": 364

@@ -1,6 +1,6 @@
 ---
 name: gsc-analysis
-description: Analyse a site's Google Search Console data (local SQLite copy or the BigQuery bulk export) in a fixed, repeatable way. Use for any question about clicks, impressions, position, queries or pages over time, what drove a change, year over year, outlier days, reach, or Google update timing. Runs named reports from the Search Console Stack toolkit, driven by a config file, instead of ad hoc SQL.
+description: Analyse a site's Google Search Console data (local SQLite copy or the BigQuery bulk export) in a fixed, repeatable way. Use for any question about clicks, impressions, position, queries or pages over time - why traffic changed, brand vs non-brand, Google update impact, year over year, seasonality, reach, outlier days. Runs the Search Console Stack playbooks and named reports, driven by a config file, instead of ad hoc SQL.
 ---
 
 # Search Console analysis
@@ -21,24 +21,25 @@ Goal: the same question gets the same query, the same rules and the same labelle
 - If `gcloud` fails, check its Python is 3.11 or newer.
 
 ## How to run a question
-1. Pick the report. If none fits, say so, write the SQL, save it under `queries/custom/` with a comment header
-   (question, date written, parameters), and tell the user it is a custom query.
-2. Run it: `python3 -m toolkit.run run <report> --start YYYY-MM-DD --end YYYY-MM-DD [--compare previous|yoy]
-   [--exclude YYYY-MM-DD,...]`. State the periods back as plain dates (the runner prints them).
-3. On BigQuery the runner dry-runs first and stops above `cost_limit_gb`; BigQuery also enforces the same cap.
-4. Each run is saved in `runs/` with `result.csv`, `query.sql` and `manifest.json` (parameters, bytes, rows, hash).
-5. Run `overview` (the cross-check) on any headline number before reporting it.
-6. Report with the limits next to the headline, not at the end.
+Prefer, in this order: a **playbook**, then a **named report**, then a standard `queries/` report via `sqlfile`, and
+custom SQL only when nothing fits (say so, and save it under `queries/custom/` with a header).
 
-| Question | Report |
+| Question | Command (`python3 -m toolkit.run ...`) |
 |---|---|
-| How did clicks, impressions, CTR, position change? | `overview` (both tables) |
-| Which kinds of page drove it? | `contribution` (segments; impressions vs click-rate split) |
-| Brand, non-brand or anonymised? | `query_classes` |
-| Is the site showing for fewer pages or searches? | `reach` |
-| Odd days in the period? | `outlier_days` (with Google updates on those days) |
-| What does the trend look like around updates? | `weekly` (events and known breaks attached) |
-| Biggest page or query movers, new and lost | `queries/` SQL reports (`url_page_movers`, `site_query_movers`, new/lost) |
+| Why did clicks drop or rise? What drove it? | `ask traffic_change --start --end [--compare yoy]` |
+| Did a Google update hit us? | `ask update_impact --start --end` (include weeks before the update) |
+| How are we doing against last year? Is it seasonal? | `ask yoy_health --start --end` |
+| Are we showing for fewer pages or searches? | `ask visibility --start --end` |
+| What happened on one day? | `run outlier_days`, then `run outlier_drivers --day YYYY-MM-DD` |
+| A single view | `run overview / contribution / query_classes / reach / weekly / yoy_monthly / seasonality / update_windows` |
+| A standard SQL report | `sqlfile queries/... [--set OLD=NEW]` (property and BigQuery dates filled in) |
+
+- Playbooks write `FINDINGS.md` and `findings.json` (numbered findings with sources, then limits). Report them in order,
+  with numbers and units as written, limits next to the headline. `--json` gives machine-readable output.
+- `render <run folder>` makes `report.html` (charts follow the `search-charts` skill). Offer it.
+- Before reporting new numbers for a site reported on before: `check` (known periods must not change).
+- On BigQuery every query is dry-run first and stops above `cost_limit_gb`.
+- Interpret with the `seo-diagnosis` skill; check data facts with the `search-console-data` skill.
 
 ## Rules that make the numbers comparable (the runner applies them)
 - **Search type.** One default from the config, stated on every result. Do not mix web-only and all-type figures.

@@ -102,9 +102,71 @@ grep -v '^ *--' queries/site/site_overview.sql \
 
 ## Step 5b: answer analysis questions with the toolkit
 
-For questions such as "what drove the drop", "brand or non-brand", "are we showing for fewer pages", copy
-`toolkit/config.example.json` to `toolkit/config.json`, fill it in with the user, and run the named reports
-(`python3 -m toolkit.run list`). Follow `skills/gsc-analysis/SKILL.md`. Do not write ad hoc SQL when a report fits.
+Before the first analysis, read `kb/README.md` (a short reading list: glossary, a worked example, mistakes to avoid).
+
+Use the toolkit for any question about the data: "why did traffic drop", "brand or non-brand", "did the update hit
+us", "how are we doing against last year", "are we showing for fewer pages". Do not write your own SQL for these. The
+order of preference is:
+
+1. **A playbook** (`python3 -m toolkit.run playbooks`): a fixed sequence of reports with fixed logic. It writes
+   numbered findings with their numbers and sources, and the limits, so the same question gets the same analysis.
+2. **A named report** (`python3 -m toolkit.run list`) when the question is narrower than a playbook.
+3. **A standard `queries/` report** through `sqlfile` (it fills in the property and translates the dates for BigQuery).
+4. **Custom SQL** only when nothing above fits. Say so to the user at that point, save it under `queries/custom/` with
+   a header (question, date, parameters), and keep the same rules (per day, one search type, 364-day year over year).
+
+### Set up the config once (ask the user, do not guess)
+
+Copy `toolkit/config.example.json` to `toolkit/config.json` (it is gitignored), then ask:
+
+1. **Engine:** the local copy (`"engine": "sqlite"`) or BigQuery directly (`"bigquery"`, with `project` and `dataset`).
+2. **Property** (`site_url`) exactly as it appears in the data, and the **host** (for example `www.example.com`).
+3. **Brand pattern** (`query_classes.brand_regex`): the brand name, its variants and common misspellings as one
+   regular expression. Matching ignores case. Without it, brand queries count as non-brand (the playbooks say so).
+4. **Page segments:** show the user the default URL-depth patterns and ask which URL patterns match their page types
+   (for example `/blog/`, `/product/`, `/category/`). Segments apply in order; the first match wins.
+5. **Site events and known breaks:** migrations, redesigns, launches, tracking changes, with dates (`site_events`,
+   `known_breaks`). They label trends and appear in the limits.
+6. **Search type** (default `WEB`) and the **cost limit** on BigQuery (`cost_limit_gb`, default 20).
+
+Then run `python3 -m toolkit.run run overview --start <28 days ago> --end <latest day>` and check the cross-check note
+says `ok`. Record a **closed** known period for later checks, one that ended at least a week ago (the newest days can
+still change): `python3 -m toolkit.run record --start ... --end ... --label ...`.
+
+### Route the question to a playbook
+
+| The user asks | Run |
+|---|---|
+| Why did clicks drop or rise? What drove the change? What happened last month? | `ask traffic_change --start --end` (add `--compare yoy` for against last year) |
+| Did a Google update hit us? What changed during the update? | `ask update_impact --start --end` (a range that includes the update and a few weeks before it) |
+| How are we doing against last year? Is it seasonal? | `ask yoy_health --start --end` |
+| Are we showing for fewer pages or searches? | `ask visibility --start --end` |
+| What happened on one day? | `run outlier_days`, then `run outlier_drivers --day YYYY-MM-DD` |
+
+All commands are `python3 -m toolkit.run ...` from the repository root. Add `--json` to read results as JSON.
+
+### Read and report the results
+
+- `ask` writes `runs/<time>_ask-<playbook>/FINDINGS.md` and `findings.json`: numbered findings, each with its source
+  report, then the limits. Lead with the findings in that order; keep the numbers and units exactly as written.
+- Give the limits next to the headline, not at the end. Every number carries its dates, search type and source.
+- `python3 -m toolkit.run render runs/<folder>` makes `report.html` (charts with tables). Offer it to the user.
+- Before reporting new numbers for a site you have reported on before, run `python3 -m toolkit.run check`. If a known
+  period changed, stop and find out why (a re-import, a revised export, a broken pull).
+- For a regular routine, `python3 -m toolkit.run refresh` runs the standard set on the latest data and lists the
+  changes since the last refresh.
+
+### Rules that stop wrong conclusions
+
+- A Google update inside the window is **timing, not cause**. Say a cause only after `update_impact` shows which pages
+  and queries moved inside the rollout window, and say where the update dates came from.
+- **Seasonality needs three comparable years.** With fewer, say it cannot be settled.
+- **Outlier days** are excluded only when the user names the cause. Show the figures with and without them (the
+  `traffic_change` playbook does this).
+- **Impressions versus click rate:** say which part of a click change comes from each (the playbooks split it).
+- **Reach:** before saying visibility is unchanged, check `reach`; flat impressions can hide a shrinking footprint.
+- **Known breaks:** average position before October 2025 is not comparable with later months.
+- If new data contradicts something you said earlier, say what changed and correct it.
 
 ## Step 6: hand back
 

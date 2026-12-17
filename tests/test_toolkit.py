@@ -47,12 +47,9 @@ def make_db(path, spike_day=None):
     db.commit(); db.close()
 
 
-def run_report(name, cfg, start="2026-11-01", end="2026-11-14", compare="previous", excl=()):
-    sql, dsql, a, b = R.build(name, cfg, "sqlite", start, end, compare, "WEB", list(excl))
-    raw, _ = R.run_sqlite(R.strip_comments(sql), cfg)
-    ndays = {}
-    for r in R.run_sqlite(dsql, cfg)[0]: ndays.setdefault(r["source_table"], {})[r["period"]] = r["days"]
-    return REPORTS[name][1](raw, cfg, a, b, list(excl), ndays)
+def run_report(name, cfg, start="2026-11-01", end="2026-11-14", compare="previous", excl=(), **opts):
+    res = R.run_report(name, cfg, "sqlite", start, end, compare, "WEB", list(excl), opts)
+    return res["rows"], res["notes"]
 
 
 class Toolkit(unittest.TestCase):
@@ -134,7 +131,7 @@ class Toolkit(unittest.TestCase):
         sql, dsql, a, b = R.build("contribution", self.cfg, "sqlite", "2026-11-01", "2026-11-14", "previous", "DISCOVER", [])
         nd = {}
         for r in R.run_sqlite(dsql, self.cfg)[0]: nd.setdefault(r["source_table"], {})[r["period"]] = r["days"]
-        rows, _ = REPORTS["contribution"][1](R.run_sqlite(sql, self.cfg)[0], self.cfg, a, b, [], nd)
+        rows, _ = REPORTS["contribution"].derive(R.run_sqlite(sql, self.cfg)[0], self.cfg, a, b, [], nd)
         self.assertEqual(rows[0]["clicks_per_day_now"], 5)
 
     def test_brand_pattern_with_its_own_flag_is_not_doubled(self):
@@ -188,9 +185,10 @@ class BigQuerySQL(unittest.TestCase):
     def test_every_report_builds_bigquery_sql_without_sqlite_constructs(self):
         for name in REPORTS:
             with self.subTest(report=name):
-                sql, _, _, _ = R.build(name, CFG, "bigquery", "2026-11-01", "2026-11-14", "yoy", "WEB", ["2026-11-02"])
+                sql = "\n".join(w[1] for w in R.windows(name, CFG, "bigquery", "2026-11-01", "2026-11-14", "yoy", "WEB",
+                                                          ["2026-11-02"], {"day": "2026-11-05"}))
                 self.assertIn("`proj.searchconsole.searchdata_", sql)
-                self.assertIn("DATE '2026-11-01'", sql)
+                self.assertRegex(sql, r"DATE '2026-\d\d-\d\d'")
                 for bad in ("strftime", " REGEXP ", "weekday 1", "= 1 THEN"):
                     self.assertNotIn(bad, sql)
 
