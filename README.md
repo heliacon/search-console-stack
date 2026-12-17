@@ -191,10 +191,12 @@ If you have the Search Console bulk export, you can run the same reports in BigQ
 To run a report from the command line with the `bq` tool:
 
 ```
-sed -E 's/(searchdata_[a-z_]+)/`your-project.searchconsole.\1`/' \
-  queries/site/site_overview.sql \
+grep -v '^ *--' queries/site/site_overview.sql \
+  | sed -E 's/(searchdata_[a-z_]+)/`your-project.searchconsole.\1`/' \
   | bq query --use_legacy_sql=false
 ```
+
+The `grep` step removes the comment lines first: `bq` can read a line that starts with `--` as a flag.
 
 `url_appearance_breakdown` runs in BigQuery only, because the local copy does not keep the search-appearance
 columns.

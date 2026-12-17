@@ -22,7 +22,8 @@ previous_period AS (
     AND search_type = 'WEB'
   GROUP BY url
 ),
--- Two LEFT JOIN operations with a UNION make a full outer join.
+-- Two LEFT JOIN operations with a UNION ALL make a full outer join. The second part keeps only the
+-- rows missing from the current period, so the two parts never overlap. UNION ALL runs in SQLite and BigQuery.
 -- The result includes the pages in one period or in both periods.
 movers AS (
   SELECT COALESCE(current_period.url, previous_period.url) AS url,
@@ -32,7 +33,7 @@ movers AS (
          ROUND(current_period.avg_position, 2) AS position_now,
          ROUND(previous_period.avg_position, 2) AS position_prev
   FROM current_period LEFT JOIN previous_period ON previous_period.url = current_period.url
-  UNION
+  UNION ALL
   SELECT previous_period.url,
          COALESCE(current_period.clicks, 0),
          previous_period.clicks,

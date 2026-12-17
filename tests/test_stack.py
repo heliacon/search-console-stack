@@ -197,5 +197,38 @@ class ImportLog(unittest.TestCase):
         self.assertEqual(rows, [(self.BQ, "ALL")])
 
 
+class BigQueryCompatible(unittest.TestCase):
+    def test_no_report_uses_a_bare_union(self):
+        """BigQuery rejects UNION without ALL or DISTINCT; SQLite has no UNION DISTINCT, so reports use UNION ALL."""
+        import re
+        for path in (ROOT / "queries").rglob("*.sql"):
+            with self.subTest(report=path.name):
+                self.assertIsNone(re.search(r"\bUNION\b(?!\s+(ALL|DISTINCT)\b)", path.read_text(), re.I))
+
+
+class YearOverYear(unittest.TestCase):
+    def test_previous_period_is_364_days_back_on_the_same_weekdays(self):
+        import datetime as dt, re
+        for path in (ROOT / "queries").rglob("*yoy*.sql"):
+            with self.subTest(report=path.name):
+                (a, b), (c, d) = [tuple(dt.date.fromisoformat(x) for x in m)
+                                  for m in re.findall(r"BETWEEN '([0-9-]+)' AND '([0-9-]+)'", path.read_text())]
+                self.assertEqual((a - c).days, 364)
+                self.assertEqual((b - d).days, 364)
+                self.assertEqual(a.weekday(), c.weekday())
+
+
+class Movers(unittest.TestCase):
+    def test_each_page_appears_once_whatever_period_it_is_in(self):
+        db = new_db()
+        url_row(db, "2026-08-10", "https://example.com/both", "x", 5, 50)
+        url_row(db, "2026-09-10", "https://example.com/both", "x", 9, 50)
+        url_row(db, "2026-09-10", "https://example.com/now", "x", 4, 50)
+        url_row(db, "2026-08-10", "https://example.com/before", "x", 7, 50)
+        rows = run(db, "url/url_page_movers.sql")
+        self.assertEqual(sorted((r[0], r[3]) for r in rows),
+                         [("https://example.com/before", -7), ("https://example.com/both", 4), ("https://example.com/now", 4)])
+
+
 if __name__ == "__main__":
     unittest.main()

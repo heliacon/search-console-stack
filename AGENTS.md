@@ -93,8 +93,8 @@ In BigQuery: give the table its full name in backticks, for example
 limits how much data the query reads. With the `bq` tool:
 
 ```
-sed -E 's/(searchdata_[a-z_]+)/`your-project.searchconsole.\1`/' \
-  queries/site/site_overview.sql \
+grep -v '^ *--' queries/site/site_overview.sql \
+  | sed -E 's/(searchdata_[a-z_]+)/`your-project.searchconsole.\1`/' \
   | bq query --use_legacy_sql=false
 ```
 

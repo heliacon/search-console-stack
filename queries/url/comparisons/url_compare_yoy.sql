@@ -1,6 +1,7 @@
 -- The year-over-year totals for a page or a folder: this period and the same
--- period last year. Both periods have the same length, so the comparison is fair.
--- Edit the url pattern and the two date ranges.
+-- period last year. Both periods have the same length and start on the same weekday:
+-- the previous period is the current one moved back 364 days (52 weeks), so each has
+-- the same mix of weekdays. Edit the url pattern and the two date ranges.
 WITH current_period AS (
   SELECT SUM(clicks) AS clicks,
          SUM(impressions) AS impressions,
@@ -19,7 +20,7 @@ previous_period AS (
   WHERE site_url = 'sc-domain:example.com'
     AND search_type = 'WEB'
     AND url LIKE 'https://example.com/blog/%'
-    AND data_date BETWEEN '2025-01-01' AND '2025-09-30'
+    AND data_date BETWEEN '2025-01-02' AND '2025-10-01'
 )
 SELECT current_period.clicks AS clicks_now,
        previous_period.clicks AS clicks_prev,
