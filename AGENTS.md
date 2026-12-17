@@ -100,6 +100,12 @@ grep -v '^ *--' queries/site/site_overview.sql \
 
 `url_appearance_breakdown` runs in BigQuery only.
 
+## Step 5b: answer analysis questions with the toolkit
+
+For questions such as "what drove the drop", "brand or non-brand", "are we showing for fewer pages", copy
+`toolkit/config.example.json` to `toolkit/config.json`, fill it in with the user, and run the named reports
+(`python3 -m toolkit.run list`). Follow `skills/gsc-analysis/SKILL.md`. Do not write ad hoc SQL when a report fits.
+
 ## Step 6: hand back
 
 Tell the user:

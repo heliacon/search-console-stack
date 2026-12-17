@@ -264,6 +264,8 @@ Site-level reports read `searchdata_site_impression`. Page-level reports read
 
 ```
 AGENTS.md       step-by-step instructions for a coding agent
+toolkit/        config-driven analysis reports and the runner (SQLite or BigQuery)
+skills/         the gsc-analysis skill for coding agents
 GSC-setup/      the pull scripts, the import log and the check script
 tests/          regression tests on synthetic data
 queries/site/   site-level reports (trends/ and comparisons/ inside)
@@ -272,6 +274,34 @@ setup.sh        installer for macOS and Linux
 setup.ps1       installer for Windows
 requirements.txt the Python packages
 ```
+
+## The analysis toolkit
+
+`toolkit/` runs named, config-driven analyses on the local copy or directly on the BigQuery export, so the same
+question gives the same query and the same labelled answer every time.
+
+```
+cp toolkit/config.example.json toolkit/config.json   # fill in once per site (gitignored)
+python3 -m toolkit.run list
+python3 -m toolkit.run run contribution --start 2026-11-01 --end 2026-11-28 --compare yoy
+```
+
+| Report | Answers |
+|---|---|
+| `overview` | clicks, impressions, CTR and position per day against the comparison period, from both tables (a cross-check) |
+| `contribution` | which page segments drove the change, split into an impressions part and a click-rate part |
+| `query_classes` | brand, non-brand and anonymised queries (set `brand_regex` in the config) |
+| `reach` | distinct pages and queries with impressions, by segment |
+| `outlier_days` | days far from the period's median, with the Google updates on those days |
+| `weekly` | the weekly trend, with Google updates, site events and known breaks attached |
+
+The rules it applies: one search type (default `WEB`), stated on every result; periods compared per day;
+`--compare yoy` goes back 364 days so the weekdays match; named excluded days only (`--exclude`); anonymised queries
+kept in totals. On BigQuery it dry-runs first, stops above `cost_limit_gb` (default 20 GB) and sets BigQuery's own
+byte cap. Each run is saved in `runs/` (gitignored) with the result, the query and a manifest.
+
+Segments default to URL depth (home, one, two and three levels, paginated). Replace the patterns in your config with
+ones that match your site's page types. `skills/gsc-analysis/SKILL.md` gives a coding agent the same rules.
 
 ## Tests
 

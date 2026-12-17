@@ -1,0 +1,52 @@
+{
+  "_note": "Copy to config.json (gitignored) and fill in per site. Reports read this file; never hard-code these values in SQL.",
+  "engine": "sqlite",
+  "sqlite_db": "GSC-setup/gsc.db",
+  "project": "<gcp-project-id, BigQuery only>",
+  "dataset": "searchconsole",
+  "site_url": "<property as it appears in the data, for example sc-domain:example.com>",
+  "host": "<www.example.com, used by the segment patterns>",
+  "default_search_type": "WEB",
+  "cost_limit_gb": 20,
+  "periods": {
+    "default_length_days": 28,
+    "yoy_alignment_days": 364
+  },
+  "exclude_days": [],
+  "segments": {
+    "_note": "Applied in this order, first match wins. Regular expressions on the full URL; {host} is replaced by the host above. Generic depth-based defaults: replace them with patterns that fit the site.",
+    "order": ["paginated", "home", "depth1", "depth2", "depth3"],
+    "patterns": {
+      "paginated": "/page-[0-9]+/?$",
+      "home": "^https?://{host}/?(\\?.*)?$",
+      "depth1": "^https?://{host}/[^/?]+/?(\\?.*)?$",
+      "depth2": "^https?://{host}/[^/?]+/[^/?]+/?(\\?.*)?$",
+      "depth3": "^https?://{host}/[^/?]+/[^/?]+/[^/?]+/?(\\?.*)?$"
+    },
+    "other": "other"
+  },
+  "query_classes": {
+    "brand_regex": ""
+  },
+  "known_breaks": [
+    {"date": "2025-09", "what": "Average position falls sharply across Sep and Oct 2025, matching Google ending its 100-results-per-page option. Position before Oct 2025 is not comparable with later months.", "confidence": "inferred from data, not confirmed by Google"}
+  ],
+  "site_events": [],
+  "events": {
+    "_note": "Google update dates as reported by SEO news sites tracking the Search Status Dashboard; verify before citing.",
+    "google": [
+      {"type": "spam", "start": "2026-03-24", "end": "2026-03-25"},
+      {"type": "core", "start": "2026-03-27", "end": "2026-04-08"},
+      {"type": "core", "start": "2026-05-21", "end": "2026-06-02"},
+      {"type": "spam", "start": "2026-06-24", "end": "2026-06-26"},
+      {"type": "spam", "start": "2026-08-18", "end": "2026-08-21"},
+      {"type": "spam", "start": "2026-09-24", "end": "2026-10-08"},
+      {"type": "core", "start": "2026-11-10", "end": "2026-11-24"},
+      {"type": "core", "start": "2026-12-02", "end": null},
+      {"type": "spam", "start": "2026-12-08", "end": "2026-12-09"}
+    ]
+  },
+  "checks": {
+    "clicks_site_vs_url_tolerance_pct": 1.0
+  }
+}
