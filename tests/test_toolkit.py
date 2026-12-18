@@ -186,7 +186,7 @@ class BigQuerySQL(unittest.TestCase):
         for name in REPORTS:
             with self.subTest(report=name):
                 sql = "\n".join(w[1] for w in R.windows(name, CFG, "bigquery", "2026-11-01", "2026-11-14", "yoy", "WEB",
-                                                          ["2026-11-02"], {"day": "2026-11-05"}))
+                                                          ["2026-11-02"], {"day": "2026-11-05", "segment": "depth1"}))
                 self.assertIn("`proj.searchconsole.searchdata_", sql)
                 self.assertRegex(sql, r"DATE '2026-\d\d-\d\d'")
                 for bad in ("strftime", " REGEXP ", "weekday 1", "= 1 THEN"):
@@ -205,3 +205,14 @@ class BigQuerySQL(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NewKeySplit(unittest.TestCase):
+    def test_a_new_key_is_all_impressions_like_a_lost_one(self):
+        # BUG-1217: a page with no impressions before was put down entirely to click rate
+        from toolkit.reports import change_rows
+        raw = [{"k": "new", "period": "now", "clicks": 70, "impressions": 700, "position_sum": 0.0},
+               {"k": "lost", "period": "prev", "clicks": 70, "impressions": 700, "position_sum": 0.0}]
+        rows = {r["k"]: r for r in change_rows(raw, "k", {"now": 7, "prev": 7})}
+        self.assertEqual((rows["new"]["from_impressions"], rows["new"]["from_click_rate"]), (10.0, 0.0))
+        self.assertEqual((rows["lost"]["from_impressions"], rows["lost"]["from_click_rate"]), (-10.0, 0.0))

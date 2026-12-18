@@ -23,7 +23,7 @@ previous_period AS (
   GROUP BY url
 ),
 -- Two LEFT JOIN operations with a UNION ALL make a full outer join. The second part keeps only the
--- rows missing from the current period, so the two parts never overlap. UNION ALL runs in SQLite and BigQuery.
+-- rows missing from the current period, so the two parts never overlap.
 -- The result includes the pages in one period or in both periods.
 movers AS (
   SELECT COALESCE(current_period.url, previous_period.url) AS url,
@@ -43,7 +43,6 @@ movers AS (
   FROM previous_period LEFT JOIN current_period ON current_period.url = previous_period.url
   WHERE current_period.url IS NULL
 )
--- Order by the size of the change, so the largest rises and falls are at the top.
 SELECT * FROM movers
 ORDER BY ABS(clicks_change) DESC
 LIMIT 100;

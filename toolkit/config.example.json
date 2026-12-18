@@ -1,5 +1,5 @@
 {
-  "_note": "Copy to config.json (gitignored) and fill in per site. Reports read this file; never hard-code these values in SQL.",
+  "_note": "Copy to config.json (gitignored) and fill in per site. Reports read this file. Never hard-code these values in SQL.",
   "engine": "sqlite",
   "sqlite_db": "GSC-setup/gsc.db",
   "project": "<gcp-project-id, BigQuery only>",
@@ -15,8 +15,14 @@
   },
   "exclude_days": [],
   "segments": {
-    "_note": "Applied in this order, first match wins. Regular expressions on the full URL; {host} is replaced by the host above. Generic depth-based defaults: replace them with patterns that fit the site.",
-    "order": ["paginated", "home", "depth1", "depth2", "depth3"],
+    "_note": "Applied in this order, first match wins. Regular expressions on the full URL. {host} is replaced by the host above. Generic depth-based defaults: replace them with patterns that fit the site.",
+    "order": [
+      "paginated",
+      "home",
+      "depth1",
+      "depth2",
+      "depth3"
+    ],
     "patterns": {
       "paginated": "/page-[0-9]+/?$",
       "home": "^https?://{host}/?(\\?.*)?$",
@@ -26,25 +32,140 @@
     },
     "other": "other"
   },
+  "groupings": {
+    "_note": "Optional extra URL groupings, used with --grouping NAME. Same shape as segments: order, patterns (regex on the full URL), other.",
+    "section": {
+      "order": [
+        "blog",
+        "products",
+        "help"
+      ],
+      "patterns": {
+        "blog": "/blog/",
+        "products": "/(products?|shop)/",
+        "help": "/(help|support|faq)/"
+      },
+      "other": "other"
+    }
+  },
+  "query_groups": {
+    "_note": "Optional query groupings (topics), used by the query_groups report with --query-grouping NAME. Patterns are case-insensitive regex on the query.",
+    "intent": {
+      "order": [
+        "question",
+        "comparison",
+        "buy",
+        "local"
+      ],
+      "patterns": {
+        "question": "^(how|what|why|when|where|who|can|does|is)\\b",
+        "comparison": "\\b(vs|versus|compare|best|top \\d+|review)\\b",
+        "buy": "\\b(buy|price|cheap|deal|discount|coupon|sale)\\b",
+        "local": "\\b(near me|nearby|open now)\\b"
+      },
+      "other": "other"
+    }
+  },
   "query_classes": {
     "brand_regex": ""
   },
   "known_breaks": [
-    {"date": "2025-09", "what": "Average position falls sharply across Sep and Oct 2025, matching Google ending its 100-results-per-page option. Position before Oct 2025 is not comparable with later months.", "confidence": "inferred from data, not confirmed by Google"}
+    {
+      "date": "2025-05-13",
+      "end": "2026-04-27",
+      "what": "Impressions misreported (logging error): impressions, CTR and average position affected; clicks not affected. Do not compare impressions, CTR or position across this window.",
+      "confidence": "confirmed",
+      "source": "Google Search Console 'Data anomalies' page (support.google.com/webmasters/answer/6211453), read 17 Dec 2026"
+    },
+    {
+      "date": "2025-09",
+      "what": "Average position and impressions shift across Sep and Oct 2025, widely linked to Google ending the 100-results-per-page option (rank-tracker impressions removed). Impressions and position before mid-September 2025 are not comparable with later dates.",
+      "confidence": "industry analyses; not on Google's anomalies page"
+    },
+    {
+      "date": "2026-02-28",
+      "end": "2026-03-01",
+      "what": "Bulk export days missing for some properties; Google says they will not be recovered.",
+      "confidence": "confirmed",
+      "source": "Google Search Console 'Data anomalies' page (support.google.com/webmasters/answer/6211453), read 17 Dec 2026"
+    },
+    {
+      "date": "2026-05-07",
+      "what": "FAQ rich results no longer appear in Google Search (affects the FAQ search appearance and any CTR tied to it).",
+      "confidence": "confirmed",
+      "source": "Google Search Console 'Data anomalies' page (support.google.com/webmasters/answer/6211453), read 17 Dec 2026"
+    },
+    {
+      "date": "2026-12-05",
+      "what": "Branded query classification made more precise: clicks and impressions can fall when filtering to branded queries (Search Console's own brand filter, not this toolkit's brand pattern).",
+      "confidence": "confirmed",
+      "source": "Google Search Console 'Data anomalies' page (support.google.com/webmasters/answer/6211453), read 17 Dec 2026"
+    }
   ],
   "site_events": [],
   "events": {
-    "_note": "Google update dates as reported by SEO news sites tracking the Search Status Dashboard; verify before citing.",
+    "_note": "Google ranking updates from the Search Status Dashboard (https://status.search.google.com/incidents.json), checked 17 Dec 2026. Refresh with: python3 -m toolkit.run events sync --write",
     "google": [
-      {"type": "spam", "start": "2026-03-24", "end": "2026-03-25"},
-      {"type": "core", "start": "2026-03-27", "end": "2026-04-08"},
-      {"type": "core", "start": "2026-05-21", "end": "2026-06-02"},
-      {"type": "spam", "start": "2026-06-24", "end": "2026-06-26"},
-      {"type": "spam", "start": "2026-08-18", "end": "2026-08-21"},
-      {"type": "spam", "start": "2026-09-24", "end": "2026-10-08"},
-      {"type": "core", "start": "2026-11-10", "end": "2026-11-24"},
-      {"type": "core", "start": "2026-12-02", "end": null},
-      {"type": "spam", "start": "2026-12-08", "end": "2026-12-09"}
+      {
+        "type": "core",
+        "start": "2025-12-11",
+        "end": "2025-12-29"
+      },
+      {
+        "type": "discover",
+        "start": "2026-02-05",
+        "end": "2026-02-27"
+      },
+      {
+        "type": "spam",
+        "start": "2026-03-24",
+        "end": "2026-03-25"
+      },
+      {
+        "type": "core",
+        "start": "2026-03-27",
+        "end": "2026-04-08"
+      },
+      {
+        "type": "core",
+        "start": "2026-05-21",
+        "end": "2026-06-02"
+      },
+      {
+        "type": "spam",
+        "start": "2026-06-24",
+        "end": "2026-06-26"
+      },
+      {
+        "type": "spam",
+        "start": "2026-08-18",
+        "end": "2026-08-21"
+      },
+      {
+        "type": "spam",
+        "start": "2026-09-24",
+        "end": "2026-10-08"
+      },
+      {
+        "type": "core",
+        "start": "2026-11-10",
+        "end": "2026-11-24"
+      },
+      {
+        "type": "core",
+        "start": "2026-11-24",
+        "end": null
+      },
+      {
+        "type": "spam",
+        "start": "2026-12-08",
+        "end": "2026-12-09"
+      },
+      {
+        "type": "core",
+        "start": "2026-12-16",
+        "end": null
+      }
     ]
   },
   "checks": {

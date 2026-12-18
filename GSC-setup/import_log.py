@@ -3,17 +3,18 @@
 Both pull scripts write to the same tables. The log decides which script may write a day:
 
 - BigQuery always wins. The export is exact and keeps the anonymised queries. The API figures
-  are approximate. So the API script never writes over a day that BigQuery imported, and the
+  are approximate. So the API script never writes over a day that BigQuery imported. The
   BigQuery script imports each day at least once, even if the API wrote it first.
-- Google can revise an exported day. ExportLog then shows a higher epoch_version (0 the first
-  time Google saves the day, plus 1 for each revision). The BigQuery script imports the day again.
+- Google can revise an exported day. ExportLog then shows a higher epoch_version. The version is 0
+  the first time Google saves the day and goes up by 1 for each revision. The BigQuery script
+  imports the day again.
 - A successful import is logged even when it has no rows. So an empty day is not fetched again
   on each run.
 - A day with rows but no log entry is from a database made before the log. The BigQuery script
   imports it once. The API script never writes anonymised-query rows, so if the day has them,
   BigQuery wrote it and the API script does not write over it. Otherwise the API script fetches
-  only the search types with no rows. It does not refresh those days, because a BigQuery day can
-  also have no anonymised rows (a quiet day).
+  only the search types with no rows. It does not refresh those days, because a quiet BigQuery
+  day can also have no anonymised rows.
 
 The log does not change the report tables or the reports. basic_check.py shows a summary of it.
 """
@@ -22,16 +23,19 @@ import datetime as dt
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS import_log (
     table_name TEXT, data_date TEXT, site_url TEXT,
-    search_type TEXT,          -- the API imports one search type at a time; BigQuery imports ALL
-    source TEXT,               -- 'api' or 'bigquery:<project>.<dataset>'
-    epoch_version INTEGER,     -- from ExportLog; NULL for the API
+    -- The API imports one search type at a time. BigQuery imports ALL.
+    search_type TEXT,
+    -- 'api' or 'bigquery:<project>.<dataset>'.
+    source TEXT,
+    -- From ExportLog. NULL for the API.
+    epoch_version INTEGER,
     row_count INTEGER, imported_at TEXT,
     PRIMARY KEY (table_name, data_date, site_url, search_type, source)
 );
 """
 ALL_TYPES = "ALL"
-# Google: the API returns at most 50,000 rows per day per search type per property. At the cap,
-# the API keeps the top rows only, so the day is incomplete.
+# The API returns at most 50,000 rows per day per search type per property. At the cap the API
+# keeps the top rows only, so the day is incomplete.
 API_ROW_CAP = 50_000
 
 

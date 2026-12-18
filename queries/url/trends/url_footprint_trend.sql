@@ -1,6 +1,5 @@
 -- The number of different queries and pages for each month.
--- A rising count shows more topic reach, often before the clicks increase.
--- The query count includes only real query strings (not the anonymised-query rows).
+-- The query count includes only real query strings. It leaves out the anonymised-query rows.
 -- The page count, the clicks and the impressions include all rows, so they are complete.
 -- For BigQuery, change strftime to FORMAT_DATE('%Y-%m', data_date).
 SELECT strftime('%Y-%m', data_date) AS year_month,

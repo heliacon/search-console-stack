@@ -7,12 +7,12 @@ project.dataset.searchdata_url_impression.
 
 Run this script each day. If you use basic_gsc_pull.py first to get the history,
 this script replaces each API day once with the export, which is exact. The import
-log (import_log.py) records each import, so this script also imports a day again
-when Google revises it (a higher epoch_version in ExportLog), and the API script
-never writes over a day that this script imported.
+log in import_log.py records each import. So this script imports a day again when
+Google revises it, which shows as a higher epoch_version in ExportLog. The API
+script never writes over a day that this script imported.
 
-The export has about 30 search-appearance (is_*) columns. This script adds the
-values of these columns together. Each day then agrees with the core-column
+The export has about 30 search appearance columns named is_*. This script adds the
+values of these columns together. Each day then agrees with the core column
 schema below.
 """
 import datetime as dt
@@ -26,16 +26,18 @@ import import_log
 # --- Change these settings ---
 PROJECT = "your-project-id"
 DATASET = "searchconsole"
-SITE_URL = "sc-domain:example.com"   # the property that this export belongs to
+# The property that this export belongs to.
+SITE_URL = "sc-domain:example.com"
 START_DATE = "2025-01-01"
-END_DATE = ""              # optional "YYYY-MM-DD" to limit the range; "" = up to today-3
+# Optional "YYYY-MM-DD" to limit the range. An empty string means up to 3 days before today.
+END_DATE = ""
 DB_FILE = "gsc.db"
 REFRESH_DAYS = 7
 
 # SQLite does not have a DATE type or a BOOL type. So data_date is TEXT in ISO
-# format, and the is_anonymized_* flags are INTEGER values 0 or 1.
-# search_type keeps the export's own case (WEB, IMAGE, VIDEO, NEWS, DISCOVER,
-# GOOGLE_NEWS).
+# format. The is_anonymized_* flags are INTEGER values 0 or 1.
+# search_type keeps the export's own case: WEB, IMAGE, VIDEO, NEWS, DISCOVER and
+# GOOGLE_NEWS.
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS searchdata_url_impression (
     data_date TEXT, site_url TEXT, url TEXT, query TEXT,
@@ -57,8 +59,8 @@ CREATE TABLE IF NOT EXISTS searchdata_site_impression (
 
 # Select the core columns in the same order as the local schema. Add the values
 # together across the appearance columns. The URL table has the column
-# sum_position. The site table has the column sum_top_position. This is Google's
-# naming difference. This copy keeps it.
+# sum_position. The site table has the column sum_top_position. This copy keeps
+# Google's two names.
 SQL = {
     "searchdata_url_impression": """
         SELECT CAST(data_date AS STRING) AS data_date,
@@ -107,13 +109,15 @@ def main():
         end = min(end, dt.date.fromisoformat(END_DATE))
 
     with sqlite3.connect(DB_FILE) as db:
-        os.chmod(DB_FILE, 0o600)   # your search data: readable by you only
+        # The database holds your search data, so only you can read it.
+        os.chmod(DB_FILE, 0o600)
         db.executescript(SCHEMA)
         import_log.ensure(db)
         source = import_log.bigquery_source(PROJECT, DATASET)
-        # ExportLog shows the day that each namespace published, and its latest
-        # epoch_version (0 when first saved, plus 1 for each revision by Google).
-        # The script queries only the days that exist. It does not query a gap again.
+        # ExportLog shows each day that a namespace published and its latest
+        # epoch_version. The version is 0 when Google first saves the day and goes up
+        # by 1 for each revision. The script queries only the days that exist, so it
+        # does not query a gap again.
         log_query = f"""
             SELECT CAST(data_date AS STRING) AS data_date, namespace,
                    MAX(epoch_version) AS epoch_version
@@ -133,16 +137,16 @@ def main():
             available[row["namespace"]][row["data_date"]] = row["epoch_version"]
 
         # Check SITE_URL against the latest day of the export before anything is
-        # written, so a wrong setting changes nothing.
-        # If the latest day has no rows, check the whole date range (one larger query).
+        # written, so a wrong setting changes nothing. If the latest day has no rows,
+        # check the whole date range with one larger query.
         latest = max(available["searchdata_site_impression"], default=None)
         if latest:
-            check = f"SELECT DISTINCT site_url FROM `{PROJECT}.{DATASET}.searchdata_site_impression` "
+            site_url_query = f"SELECT DISTINCT site_url FROM `{PROJECT}.{DATASET}.searchdata_site_impression` "
             found = {row["site_url"] for row in client.query(
-                check + "WHERE data_date=@day", job_config=date_parameter(latest)).result()}
+                site_url_query + "WHERE data_date=@day", job_config=date_parameter(latest)).result()}
             if not found:
                 found = {row["site_url"] for row in client.query(
-                    check + "WHERE data_date BETWEEN @start AND @end", job_config=log_config).result()}
+                    site_url_query + "WHERE data_date BETWEEN @start AND @end", job_config=log_config).result()}
             if found and found != {SITE_URL}:
                 raise ValueError(f"The export holds {sorted(found)}, not SITE_URL "
                                  f"{SITE_URL!r}. Set SITE_URL.")
@@ -150,8 +154,8 @@ def main():
         for table in ("searchdata_url_impression", "searchdata_site_impression"):
             query = SQL[table].format(project=PROJECT, dataset=DATASET)
             for day in sorted(available[table]):
-                # Query a day if this dataset has not imported it (an API day is
-                # replaced), if Google revised it, or if it is recent.
+                # Query a day if this dataset has not imported it, which replaces an
+                # API day. Also query it if Google revised it or if it is recent.
                 epoch_version = available[table][day]
                 recent = dt.date.fromisoformat(day) >= end - dt.timedelta(days=REFRESH_DAYS - 1)
                 if not import_log.bigquery_needs_import(db, table, day, SITE_URL, source,
@@ -172,11 +176,11 @@ def main():
                         db.execute(f"INSERT INTO staging VALUES ({placeholders})", values)
                         count += 1
 
-                    other = db.execute(
+                    other_property = db.execute(
                         "SELECT DISTINCT site_url FROM staging WHERE site_url<>?", (SITE_URL,)
                     ).fetchone()
-                    if other:
-                        raise ValueError(f"The export holds the property {other[0]!r}, "
+                    if other_property:
+                        raise ValueError(f"The export holds the property {other_property[0]!r}, "
                                          f"not SITE_URL {SITE_URL!r}. Set SITE_URL.")
                     # Replace the full day for this property, also when the export
                     # has no rows for it. The staging table holds every search type

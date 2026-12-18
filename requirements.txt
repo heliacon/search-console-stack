@@ -1,8 +1,12 @@
-# The Python packages for the Search Console Stack pull scripts.
+# The Python packages for the Web Data Toolkit pull scripts.
 # basic_gsc_pull.py uses the Search Console API client and the auth packages.
 google-api-python-client>=2.100
 google-auth>=2.23
 google-auth-oauthlib>=1.1
+# Patched versions of two packages the Google clients pull in: earlier ones have published advisories. Both need
+# Python 3.10 or later.
+requests>=2.33.0
+urllib3>=2.8.0
 # basic_big_query_pull.py uses the BigQuery client.
 google-cloud-bigquery>=3.13
 # basic_check.py uses only the Python standard library (sqlite3). It needs nothing here.

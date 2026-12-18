@@ -18,27 +18,10 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tests"))
-from test_stack import schema  # noqa: E402
+from toolkit.demo import make_history, schema  # noqa: E402,F401  (one history for the tests and the tutorial)
 from test_toolkit import CFG  # noqa: E402
 
 SITE = "sc-domain:example.com"
-
-
-def make_history(path):
-    db = sqlite3.connect(path); db.executescript(schema())
-    d, end = dt.date(2024, 11, 1), dt.date(2026, 11, 30)
-    while d <= end:
-        day = d.isoformat(); c_a = 4 if d >= dt.date(2026, 11, 10) else 10
-        url = lambda u, q, c, i: db.execute("INSERT INTO searchdata_url_impression VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                                            (day, SITE, u, q, 0, 0, "gbr", "WEB", "DESKTOP", i, c, 3.0 * i))
-        site = lambda q, an, c, i: db.execute("INSERT INTO searchdata_site_impression VALUES (?,?,?,?,?,?,?,?,?,?)",
-                                              (day, SITE, q, an, "gbr", "WEB", "DESKTOP", i, c, 3.0 * i))
-        url("https://example.com/a", "q", c_a, 100); url("https://example.com/a/b", "q", 5, 50)
-        site("acme shoes", 0, 4, 20); site("red shoes", 0, c_a + 1, 120); site("", 1, 0, 10)
-        if day == "2026-10-20":
-            url("https://example.com/spike", "spike", 300, 600); site("spike", 0, 300, 600)
-        d += dt.timedelta(days=1)
-    db.commit(); db.close()
 
 
 class Playbooks(unittest.TestCase):
@@ -78,7 +61,8 @@ class Playbooks(unittest.TestCase):
 
     def test_update_impact_puts_the_fall_inside_the_window(self):
         t = self.text(self.ask("update_impact", "2026-10-01", "2026-11-30"))
-        self.assertRegex(t, r"core update 2026-11-10\.\.2026-11-24: clicks per day -6\.00")
+        self.assertRegex(t, r"core update 2026-11-10\.\.2026-11-24[^\n]*?\]: clicks per day -6\.00")
+        self.assertIn("overlaps core 2026-11-24: the two cannot be separated", t)   # dashboard: Nov ends the day Dec starts
         self.assertIn("https://example.com/a -6", t)
 
     def test_yoy_health_says_seasonality_cannot_be_settled_with_two_years(self):
@@ -89,6 +73,31 @@ class Playbooks(unittest.TestCase):
     def test_visibility_runs_both_comparisons(self):
         t = self.text(self.ask("visibility", "2026-11-03", "2026-11-30"))
         self.assertIn("previous period", t); self.assertIn("same weekdays last year", t)
+
+    def test_diagnose_drills_a_real_drop_to_the_page_and_the_day(self):
+        res = self.ask("diagnose", "2026-11-10", "2026-11-30")         # previous period 2026-10-20..2026-11-09 holds the spike
+        t = self.text(res)
+        self.assertIn("29.3 -> 9.0 clicks/day", t)                      # (15*21 + 300)/21 = 29.29; 4 + 5 = 9
+        self.assertIn("Level 0 - did clicks change?", t); self.assertIn("beyond normal day-to-day variation", t)
+        self.assertIn("mostly click rate", t)                           # impressions barely move: 179 -> 150
+        self.assertIn("Level 2b", t); self.assertNotIn("Level 2a", t)
+        self.assertRegex(t, r"depth1 -20\.29/day \(100\.0% of the change, adj\. p=0\.0")
+        self.assertIn("inside depth1", t); self.assertIn("https://example.com/a -6", t)
+        self.assertIn("The strongest step is on 2026-11-10 (15.0 -> 9.0 clicks/day", t)   # BUG-1210: not the spike
+        self.assertIn("Level 2b - by device", t); self.assertIn("DESKTOP impressions 178.6 -> 150.0/day, CTR 0.1640 -> 0.0600", t)
+        self.assertTrue(any("search appearance (rich results) not tested" in x for x in res["limits"]))
+        both = [p.name for p in pathlib.Path(res["saved"]).iterdir() if p.is_dir() and "_daily_both" in p.name]
+        self.assertEqual(len(both), 1, both)                               # BUG-1211: not run a second time
+        self.assertIn("The same two periods last year changed by 0.0%", t)
+        self.assertTrue(any("timing, not cause" in x for x in res["limits"]))
+
+    def test_diagnose_stops_at_level_0_when_nothing_changed(self):
+        t = self.text(self.ask("diagnose", "2025-03-03", "2025-03-30"))
+        self.assertIn("Stopped at level 0", t); self.assertNotIn("Level 1", t)
+
+    def test_diagnose_refuses_to_test_under_7_days(self):
+        t = self.text(self.ask("diagnose", "2026-11-25", "2026-11-28"))
+        self.assertIn("fewer than 7 days with data in a period: no test possible", t)
 
     def test_unknown_playbook_is_refused(self):
         r = subprocess.run([sys.executable, "-m", "toolkit.run", "ask", "nope", "--start", "2026-11-01", "--end", "2026-11-02",
@@ -115,7 +124,7 @@ class RunnerActions(unittest.TestCase):
     def test_every_standard_report_translates_for_bigquery(self):
         from toolkit import run as R
         bq = dict(self.cfg, engine="bigquery", project="proj", dataset="searchconsole")
-        for path in sorted((ROOT / "queries").rglob("*.sql")):
+        for path in sorted(p for p in (ROOT / "queries").rglob("*.sql") if p.parent.name != "bing"):   # Bing: local only
             with self.subTest(report=path.name):
                 sql = R.translate(path.read_text(), bq, "bigquery")
                 for bad in ("strftime", "'weekday 1'", "-- "):
@@ -146,6 +155,9 @@ class RunnerActions(unittest.TestCase):
         self.assertIn("Changes since refresh-2026-11-30-WEB-14d", r.stdout)
         root = pathlib.Path(self.out) / "refresh-2026-12-01-WEB-14d"
         self.assertEqual(len([d for d in root.iterdir() if d.is_dir()]), 6)
+        summary = (root / "SUMMARY.md").read_text()                       # BUG-1222: one line per report, with and without alerts
+        for name in ("overview", "contribution", "query_classes", "reach", "outlier_days", "weekly"):
+            self.assertRegex(summary, rf"(?m)^- {name}: \d+ rows")
 
 
 class ReviewFixes(unittest.TestCase):
@@ -167,18 +179,18 @@ class ReviewFixes(unittest.TestCase):
         return "\n".join(t for t, _s in json.loads(r.stdout.strip().splitlines()[-1])["findings"])
 
     def test_an_update_window_without_data_is_not_measured_not_zero(self):
-        t = self.ask("update_impact", "--start", "2026-10-01", "--end", "2026-12-10")   # data ends 30 Nov; core 2 Dec ongoing
-        self.assertIn("core update 2026-12-02..ongoing", t)
-        self.assertRegex(t, r"core update 2026-12-02\.\.ongoing[^\n]*not measured")
-        self.assertNotRegex(t, r"core update 2026-12-02\.\.ongoing[^\n]*\+0\.00")
+        t = self.ask("update_impact", "--start", "2026-10-01", "--end", "2026-12-20")   # data ends 30 Nov; core 16 Dec ongoing
+        self.assertIn("core update 2026-12-16..ongoing", t)
+        self.assertRegex(t, r"core update 2026-12-16\.\.ongoing[^\n]*not measured")
+        self.assertNotRegex(t, r"core update 2026-12-16\.\.ongoing[^\n]*\+0\.00")
 
     def test_update_window_is_not_clipped_and_flags_overlapping_before_days(self):
         from toolkit.reports import plan_update_windows
         plan = {l: (a, b) for l, a, b in plan_update_windows(self.cfg, "2026-11-20", "2026-11-30", "previous", {})}
-        a, b = plan["core update 2026-11-10..2026-11-24"]
+        a, b = next(v for l, v in plan.items() if l.startswith("core update 2026-11-10..2026-11-24"))
         self.assertEqual((str(a[0]), str(b[1])), ("2026-11-10", "2026-11-09"))   # whole rollout; before = days before it
         lab = [l for l, *_ in plan_update_windows(self.cfg, "2026-12-01", "2026-12-10", "previous", {}) if l.startswith("spam")][0]
-        self.assertIn("overlap core 2026-12-02", lab)
+        self.assertIn("overlap core 2026-11-24", lab)
 
     def test_qualified_table_names_are_not_qualified_twice(self):
         from toolkit import run as R

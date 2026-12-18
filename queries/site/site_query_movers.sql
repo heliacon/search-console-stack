@@ -26,7 +26,7 @@ previous_period AS (
   GROUP BY query
 ),
 -- Two LEFT JOIN operations with a UNION ALL make a full outer join. The second part keeps only the
--- rows missing from the current period, so the two parts never overlap. UNION ALL runs in SQLite and BigQuery.
+-- rows missing from the current period, so the two parts never overlap.
 -- The result includes the queries in one period or in both periods.
 movers AS (
   SELECT COALESCE(current_period.query, previous_period.query) AS query,
@@ -46,7 +46,6 @@ movers AS (
   FROM previous_period LEFT JOIN current_period ON current_period.query = previous_period.query
   WHERE current_period.query IS NULL
 )
--- Order by the size of the change, so the largest rises and falls are at the top.
 SELECT * FROM movers
 ORDER BY ABS(clicks_change) DESC
 LIMIT 100;

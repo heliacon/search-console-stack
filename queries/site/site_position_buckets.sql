@@ -1,6 +1,6 @@
 -- The count of queries and their clicks and impressions, in ranking bands.
 SELECT CASE
-         WHEN avg_position <= 3  THEN '1 (3 or less)'
+         WHEN avg_position <= 3 THEN '1 (3 or less)'
          WHEN avg_position <= 10 THEN '2 (more than 3, up to 10)'
          WHEN avg_position <= 20 THEN '3 (more than 10, up to 20)'
          ELSE '4 (more than 20)'
@@ -9,8 +9,7 @@ SELECT CASE
        SUM(clicks) AS clicks,
        SUM(impressions) AS impressions
 FROM (
-  -- First calculate the average position for each query.
-  -- Then put those averages into bands.
+  -- The average position of each query. The outer query puts each average in a band.
   SELECT query,
          SUM(clicks) AS clicks,
          SUM(impressions) AS impressions,

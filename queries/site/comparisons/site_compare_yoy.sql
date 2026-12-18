@@ -1,6 +1,6 @@
 -- The year-over-year totals: the current period and the same period last year.
--- Both periods have the same length and start on the same weekday: the previous period is
--- the current one moved back 364 days (52 weeks), so each has the same mix of weekdays.
+-- The previous period is the current one moved back 364 days, which is 52 weeks. So both periods
+-- have the same length and the same mix of weekdays.
 -- Do not compare a part of this year against all of last year. Edit the two date ranges.
 WITH current_period AS (
   SELECT SUM(clicks) AS clicks,

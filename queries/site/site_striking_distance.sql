@@ -1,5 +1,4 @@
 -- The queries at an average position of more than 10, up to 20, with many impressions.
--- These queries are close to page one. A small gain in rank can add clicks.
 -- This query removes the anonymised-query rows.
 SELECT query,
        SUM(impressions) AS impressions,

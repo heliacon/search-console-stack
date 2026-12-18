@@ -1,7 +1,7 @@
 <#
-Installer for the Search Console Stack on Windows.
+Installer for the Web Data Toolkit on Windows.
 This script does three tasks:
-  - It makes sure that Python 3.9 or later is on the system.
+  - It makes sure that Python 3.10 or later is on the system.
   - It makes a local Python environment in the .venv folder.
   - It installs the Python packages that the pull scripts need.
 You can run this script again. It examines the system first. It changes only the
@@ -16,7 +16,7 @@ How to use this script:
 param([switch]$Yes)
 
 $ErrorActionPreference = "Stop"
-$MinimumPythonMinor = 9
+$MinimumPythonMinor = 10
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $VenvDir = Join-Path $RepoRoot ".venv"
 $Requirements = Join-Path $RepoRoot "requirements.txt"
@@ -124,7 +124,7 @@ function Install-Packages {
 }
 
 # --- main ---
-Say "Search Console Stack installer (Windows)."
+Say "Web Data Toolkit installer (Windows)."
 if (-not (Test-Path $Requirements)) { throw "The file requirements.txt is not next to this script." }
 $python = Ensure-Python
 Ensure-VirtualEnv $python

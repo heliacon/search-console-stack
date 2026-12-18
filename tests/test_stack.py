@@ -10,19 +10,15 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "GSC-setup"))
+sys.path.insert(0, str(ROOT))
 import import_log  # noqa: E402
 
 SITE = "sc-domain:example.com"
 BIGQUERY_ONLY = {"url_appearance_breakdown.sql"}   # needs the export's search-appearance columns
+LOCAL_ONLY_DIRS = {"bing"}                         # Bing tables exist only in the local copy (basic_bing_pull.py)
 
 
-def schema():
-    """The SCHEMA string from basic_gsc_pull.py, read without importing the Google client."""
-    tree = ast.parse((ROOT / "GSC-setup" / "basic_gsc_pull.py").read_text())
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "SCHEMA":
-            return node.value.value
-    raise AssertionError("SCHEMA not found")
+from toolkit.demo import schema  # noqa: E402  (one reader of the pull script's SCHEMA)
 
 
 def new_db():
@@ -53,7 +49,7 @@ class EveryReportRuns(unittest.TestCase):
         db = new_db()
         site_row(db, "2026-09-10", "squat", 5, 100)
         url_row(db, "2026-09-10", "https://example.com/blog/a", "squat", 5, 100)
-        reports = sorted(p for p in (ROOT / "queries").rglob("*.sql") if p.name not in BIGQUERY_ONLY)
+        reports = sorted(p for p in (ROOT / "queries").rglob("*.sql") if p.name not in BIGQUERY_ONLY and p.parent.name not in LOCAL_ONLY_DIRS)
         self.assertGreaterEqual(len(reports), 35)
         for path in reports:
             with self.subTest(report=path.name):

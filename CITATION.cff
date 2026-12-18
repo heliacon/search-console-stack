@@ -1,17 +1,17 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "Search Console Stack"
+title: "Web Data Toolkit"
 type: software
 authors:
   - family-names: Dainty
     given-names: Pete
     orcid: "https://orcid.org/0009-0009-1796-5064"
-repository-code: "https://github.com/heliacon/search-console-stack"
-url: "https://github.com/heliacon/search-console-stack"
+repository-code: "https://github.com/heliacon/web-data-toolkit"
+url: "https://github.com/heliacon/web-data-toolkit"
 license: MIT
 abstract: >
-  A local first reporting stack for Google Search Console,
-  providing Python data collection scripts, SQLite storage,
+  A local first reporting toolkit for Google Search Console:
+  Python scripts to collect the data, SQLite storage,
   BigQuery compatible schemas and reusable SQL reports
   for SEO analytics and AI-assisted data analysis.
 keywords:

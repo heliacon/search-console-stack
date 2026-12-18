@@ -1,5 +1,5 @@
 -- The week-over-week totals: the current period and the previous period.
--- This query keeps all rows. Edit the two date ranges.
+-- Edit the two date ranges.
 WITH current_period AS (
   SELECT SUM(clicks) AS clicks,
          SUM(impressions) AS impressions,

@@ -6,10 +6,10 @@ operate on this local copy and on the export. Only the table prefix is different
 
 Use this script to get about 16 months of history. Then run
 basic_big_query_pull.py each day. The two scripts write the same tables.
-BigQuery always wins: the import log (import_log.py) stops this script writing
-over a day that BigQuery imported, and BigQuery replaces each API day once.
+BigQuery always wins. The import log in import_log.py stops this script writing
+over a day that BigQuery imported. BigQuery replaces each API day once.
 
-Limitations of the API as a data source (the per-query reports are not affected):
+Limitations of the API as a data source. The per-query reports are not affected.
   - The API gives an average position with rounding. This script calculates
     sum_position as (position - 1) * impressions. This value is an approximation.
   - The API does not supply the anonymised queries when you ask for the query
@@ -30,9 +30,11 @@ import import_log
 # --- Change these settings ---
 SITE_URL = "sc-domain:example.com"
 START_DATE = "2025-01-01"
-END_DATE = ""              # optional "YYYY-MM-DD" to limit the backfill; "" = up to today-3
+# Optional "YYYY-MM-DD" to limit the backfill. An empty string means up to 3 days before today.
+END_DATE = ""
 DB_FILE = "gsc.db"
-AUTH_METHOD = "service_account"  # or "oauth"
+# "service_account" or "oauth".
+AUTH_METHOD = "service_account"
 REFRESH_DAYS = 7
 SEARCH_TYPES = ("web", "image", "video", "news", "discover", "googleNews")
 
@@ -46,7 +48,7 @@ SEARCH_TYPE_NATIVE = {
 
 # These are the core columns of the BigQuery bulk export.
 # SQLite does not have a DATE type or a BOOL type. So data_date is TEXT in ISO
-# format, and the is_anonymized_* flags are INTEGER values 0 or 1.
+# format. The is_anonymized_* flags are INTEGER values 0 or 1.
 # The export also has about 30 search-appearance (is_*) columns. This copy does
 # not keep them.
 SCHEMA = """
@@ -89,8 +91,8 @@ def connect_google():
                 credentials = InstalledAppFlow.from_client_secrets_file(
                     "client_secret.json", SCOPES
                 ).run_local_server(port=0)
-            with open("token.json", "w") as f:
-                f.write(credentials.to_json())
+            with open("token.json", "w") as token_file:
+                token_file.write(credentials.to_json())
             os.chmod("token.json", 0o600)
     else:
         raise ValueError("AUTH_METHOD must be 'service_account' or 'oauth'")
@@ -159,7 +161,8 @@ def main():
         end = min(end, dt.date.fromisoformat(END_DATE))
 
     with sqlite3.connect(DB_FILE) as db:
-        os.chmod(DB_FILE, 0o600)   # your search data: readable by you only, like token.json
+        # The database holds your search data, so only you can read it, like token.json.
+        os.chmod(DB_FILE, 0o600)
         db.executescript(SCHEMA)
         import_log.ensure(db)
         for table, api_search_types in (
@@ -187,9 +190,9 @@ def main():
                                                   refresh.isoformat()):
                         continue
 
+                    # The download comes before the delete, so a failed download
+                    # leaves the stored data in place.
                     records = download_day(client, day, api_search_type, level)
-                    # Get the data first. Do not delete the stored data if the
-                    # fetch fails.
                     with db:
                         db.execute(
                             f"DELETE FROM {table} WHERE data_date=? AND site_url=? "
@@ -199,7 +202,8 @@ def main():
                         if records:
                             placeholders = ",".join("?" for _ in records[0])
                             db.executemany(f"INSERT INTO {table} VALUES ({placeholders})", records)
-                        # Log the import, also when the day has no rows.
+                        # The log records a day with no rows too, so the next run
+                        # does not fetch it again.
                         import_log.record_api(db, table, day, SITE_URL, native_type, len(records))
                     print(f"{day} {native_type} {level}: {len(records)} rows")
     print("Done:", DB_FILE)

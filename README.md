@@ -1,33 +1,71 @@
-# Search Console Stack
+# Web Data Toolkit
 
 An open source, local first analytics toolkit for Google Search Console, built by Pete Dainty.
 
 Collect, store and analyse your Google Search Console data using Python, SQLite, BigQuery and reusable SQL reports.
 
-Designed for SEO practitioners, developers, data analysts and AI coding agents who want direct access to their search performance data without depending on third party SEO platforms or dedicated MCP servers.
+For SEO practitioners, developers, data analysts and AI coding agents who want direct access to their search performance data without a third party SEO platform or a dedicated MCP server.
+
+## Install with your coding agent
+
+Use a coding agent that runs on your own computer, such as [Claude Code](https://code.claude.com/docs/en/overview) in
+the terminal or the [Claude desktop app](https://claude.com/download), [Codex](https://github.com/openai/codex) or
+[Cursor](https://cursor.com/download). A desktop agent keeps your Search Console data and credentials on your machine.
+The OAuth sign-in opens a browser there. Avoid cloud and browser agents for this toolkit.
+[Quick start](docs/quick-start.md#with-a-coding-agent) explains the choice.
+
+Open the agent in the folder you want the toolkit in and paste this:
+
+```
+Install the Web Data Toolkit from https://github.com/heliacon/web-data-toolkit.
+Clone it, read AGENTS.md and follow its steps in order. They start by asking
+me for my Search Console property, the data path, the credential method and
+the dates, then check the install on demo data. Do not guess my answers.
+Do not create Google credentials or projects for me. Tell me where the
+credential file goes and wait for me to put it there.
+Keep my data on this machine. Never commit credentials or data.
+When my data is in, run the overview report for the last 28 days and
+show me the cross-check note. Then start the dashboard with
+python3 -m toolkit.run dashboard --serve and give me its address.
+Do not open a browser.
+```
+
+[AGENTS.md](AGENTS.md) gives the agent the steps in order and the rules it must keep. After that, the
+[prompt library](docs/prompts.md) has prompts for the questions you will ask.
+
+## Docs
+
+- [Quick start](docs/quick-start.md): try it on demo data in 2 minutes, then connect your own property.
+- [Tutorial](docs/tutorial.md): diagnose a drop step by step, on data you can check.
+- [Prompt library](docs/prompts.md): prompts for set-up, questions and routines.
+- [Credentials](docs/credentials.md): Google access for each path, step by step.
+- [Questions it answers](docs/questions.md): each common question and the report that answers it.
+- [Ways to run it](docs/ways-to-run.md): local database, BigQuery with the CLI or through MCP, the toolkit's own MCP
+  server and local models.
+- [All docs](docs/README.md).
 
 ## Why this exists
 
-You don't necessarily need another MCP server, commercial SEO tool or API wrapper to give an AI agent access to your Google Search Console data.
+You may not need another MCP server, commercial SEO tool or API wrapper to give an AI agent your Google Search Console data.
 
-By storing the data in a standard database and providing a set of reusable SQL queries, you can:
+With the data in a standard database and a set of reusable SQL queries, you can:
 
 - Retain your own historical Search Console data.
 - Analyse your data using conventional SQL.
 - Give AI coding agents access to a local database.
 - Inspect, modify and extend the reporting logic yourself.
-- Reduce unnecessary API calls and external dependencies.
-- Use the same underlying reporting approach across SQLite and BigQuery.
+- Make fewer API calls and depend on fewer outside services.
+- Use the same reports on SQLite and BigQuery.
 
-The SQL reports are intended as building blocks rather than a comprehensive SEO reporting platform. Use them directly, adapt them to your needs or build your own reports on top of them.
+The SQL reports are building blocks, not a full SEO reporting platform. Use them as they are, adapt them or build your own reports on top of them.
 
 ## Background and further reading
 
-This project accompanies my article exploring different approaches to giving AI agents access to Google Search Console data:
+This project goes with my article on ways to give AI agents access to Google Search Console data:
 
-[Three Ways to Connect AI Agents to Google Search Console Data — Pete Dainty](https://medium.com/@petedainty/three-ways-to-give-your-ai-agent-google-search-console-data-5b25c04136e7)
+[Three Ways to Connect AI Agents to Google Search Console Data](https://medium.com/@petedainty/three-ways-to-give-your-ai-agent-google-search-console-data-5b25c04136e7)
 
-The article discusses third-party MCP servers, BigQuery integration and local-first data architectures.
+It covers third-party MCP servers, BigQuery and local-first data.
 
 ## What you get
 
@@ -35,63 +73,60 @@ The article discusses third-party MCP servers, BigQuery integration and local-fi
 - Python scripts for collecting data from the Google Search Console API and BigQuery bulk export.
 - Site level and URL level SQL reports covering search performance, trends, ranking positions, CTR and period comparisons.
 - Reusable SQL that can be adapted for SQLite and BigQuery.
+- A dashboard of the latest numbers, served on your own machine from the local database or BigQuery.
 - Instructions for AI coding agents in [AGENTS.md](AGENTS.md).
 - Installation scripts for macOS, Linux and Windows.
-- MIT-licensed source code that you can inspect, modify and extend.
-
-## Use it with a coding agent
-
-You can hand the whole setup to a coding agent (Claude Code, Codex, Cursor or similar). Point the agent at this
-repository and tell it to follow `AGENTS.md`, for example:
-
-> Clone https://github.com/heliacon/search-console-stack and follow AGENTS.md to set up my Search Console reports.
-
-`AGENTS.md` gives the agent the steps in order: what to ask you, how to install, where your credentials go, how
-to pull the data and how to run the reports on the local copy or in BigQuery. It also gives the rules the agent
-must keep: read-only access, and no credentials or search data in any commit.
+- Source code under the MIT licence.
 
 ## How it works
 
 ```mermaid
-flowchart TD
-    A[Google Search Console API] --> B[Python API Pull Script]
-    C[Search Console BigQuery Bulk Export] --> D[Python BigQuery Pull Script]
-    B --> E[(Local SQLite Database)]
-    D --> E
-    E --> F[Reusable SQL Reports]
-    C --> G[BigQuery SQL Reports]
-    E --> H[AI Coding Agents]
-    F --> I[SEO Analysis and Reporting]
-    G --> I
-    H --> I
+sequenceDiagram
+    autonumber
+    participant You as You or an agent
+    participant TK as Toolkit
+    participant Pull as Pull scripts
+    participant DB as Database
+    participant GSC as Search Console API or BigQuery
+    You->>Pull: Pull the data
+    Pull->>GSC: Request daily rows
+    GSC-->>Pull: Clicks, impressions, CTR, position
+    Pull->>DB: Store the rows
+    You->>TK: Ask a question, by command or MCP server
+    loop Each report in the playbook
+        TK->>DB: Run the SQL
+        DB-->>TK: Results
+    end
+    TK-->>You: Findings, tables and charts
 ```
 
-The pull scripts write the same table names and column names that the Big Query
-bulk export uses (`searchdata_site_impression` and `searchdata_url_impression`).
+The pull scripts write the same table and column names as the BigQuery
+bulk export (`searchdata_site_impression` and `searchdata_url_impression`).
 So the reports in `queries/` run on the local SQLite database and on the export
-in BigQuery. Only two things change for Big Query:
+in BigQuery. Only two things change for BigQuery:
 
 - The table name gets the project and dataset prefix, for example
   `project.dataset.searchdata_url_impression`.
-- The date functions change in the trend reports (`strftime` becomes `FORMAT_DATE`,
-  and the weekly reports use `DATE_TRUNC`). Each of those reports
+- The date functions change in the trend reports: `strftime` becomes `FORMAT_DATE`
+  and the weekly reports use `DATE_TRUNC`. Each of those reports
   has a comment with the exact change.
 
-Use the API script to backfill up to 16 months of available history.
-Then run the BigQuery script regularly if bulk export is configured.
+Use the API script to backfill up to 16 months of history.
+If bulk export is set up, then run the BigQuery script regularly.
 
 Both scripts write to the same tables. For overlapping dates, BigQuery
-data takes precedence: it replaces API data for the same day, and the
-API script does not write over a day that BigQuery imported. BigQuery
-bulk export generally provides more comprehensive data than the API.
-A small `import_log` table records which source wrote each day;
+data takes precedence: it replaces API data for the same day. The
+API script does not write over a day that BigQuery imported. The bulk
+export usually has more complete data than the API.
+A small `import_log` table records which source wrote each day.
 `basic_check.py` shows the mix and any days with no data.
 
 ## Requirements
 
 - A Google Search Console property that you own.
-- For the Big Query path: the Search Console [bulk data export](https://support.google.com/webmasters/answer/12919192) set up for that property.
-- Python 3.9 or later. The installer adds it if it is not present.
+- For the BigQuery path: the Search Console [bulk data export](https://support.google.com/webmasters/answer/12919192) set up for that property.
+- Python 3.10 or later. The installer adds it if it is not present. The `python3` that comes with macOS is 3.9:
+  run `./setup.sh`, then `source .venv/bin/activate`, so `python3` is the newer one.
 
 ## Install
 
@@ -108,8 +143,8 @@ Windows (PowerShell):
 ```
 
 The installer makes sure Python is present, makes a local environment in
-`.venv` and installs the Python packages. It is safe to run again. Add `--yes`
-(or `-Yes` on Windows) to answer yes to every prompt, for an agent or an
+`.venv` and installs the Python packages. It is safe to run again. Add `--yes`,
+or `-Yes` on Windows, to answer yes to every prompt for an agent or an
 unattended run.
 
 ## Credentials
@@ -122,14 +157,22 @@ Put your Google credentials in the `GSC-setup` folder:
 The `.gitignore` file excludes these, the `token.json` file and the `*.db`
 files. Never commit them.
 
+## Bing Webmaster Tools (experimental)
+
+`GSC-setup/basic_bing_pull.py` pulls Bing data into the same local database, into tables of its own, because Bing
+reports differently: site totals by day (`bing_site_daily`), queries and pages by week (`bing_query_weekly`,
+`bing_page_weekly`), two position measures of its own and no CTR, which is computed instead. It needs an API key from Bing Webmaster
+Tools, under Settings > API access, in `BING_WEBMASTER_API_KEY`. Reports for the local copy are in `queries/bing/`. The stub follows
+Microsoft's documentation and is tested on responses in that format. It has not yet been run against the live API.
+
 ## Your data
 
 - **Where it is.** The pull scripts write your Search Console data
   to `GSC-setup/gsc.db` on your own machine. The scripts do not
-  transmit the retrieved data to third party analytics services.
+  send it to any third party analytics service.
 - **Who can read it.** Keep your database and credentials private.
-  If you give an AI agent access to your database, its access and
-  data handling depend on the agent and its configuration.
+  If you give an AI agent access to your database, what it does with
+  the data depends on the agent and how it is set up.
 - **What is never committed.** `.gitignore` excludes the database, the credential files (`client_secret.json`,
   `service_account.json`, `credentials.json`, `token.json`), `.env` files and data exports (`*.csv`, `*.tsv`,
   `*.xlsx`, `*.parquet`).
@@ -142,8 +185,9 @@ files. Never commit them.
 ## Get the data
 
 1. Open `GSC-setup/basic_gsc_pull.py` (API) or `GSC-setup/basic_big_query_pull.py`
-   (Big Query). Set the dates at the top, and `SITE_URL` (the property). For Big Query,
-   also set `PROJECT` and `DATASET`. The Big Query script stops with an error if the export
+   (BigQuery). Set the dates and `SITE_URL`, the property, at the top. For OAuth, also set
+   `AUTH_METHOD = "oauth"`. The default is `"service_account"`. For BigQuery,
+   also set `PROJECT` and `DATASET`. The BigQuery script stops with an error if the export
    holds a different property.
 2. Run a pull, then check the result:
 
@@ -182,11 +226,10 @@ If you have the Search Console bulk export, you can run the same reports in BigQ
    - Give the table its full name in backticks:
      `` `your-project.searchconsole.searchdata_site_impression` ``
      (or `searchdata_url_impression` for page-level reports).
-   - In the trend reports only, change the date function (`FORMAT_DATE`, or `DATE_TRUNC` for weekly). Each
-     trend report has a comment with the
-     exact change.
+   - In the trend reports only, change the date function to `FORMAT_DATE`, or `DATE_TRUNC` for weekly. Each
+     trend report has a comment with the exact change.
 3. Keep the `data_date` filter. The export tables are partitioned by date, so the filter limits how much data
-   the query reads, and so what it costs. BigQuery shows the amount before you run the query.
+   the query reads and so what it costs. BigQuery shows the amount before you run the query.
 
 To run a report from the command line with the `bq` tool:
 
@@ -254,18 +297,20 @@ Site-level reports read `searchdata_site_impression`. Page-level reports read
 
 ## Things to know about the data
 
-- **API limitations.** The Search Console API does not guarantee the return of every data row. Anonymised queries, aggregation behaviour and API limits can affect reporting completeness.
-- **BigQuery bulk export.** The bulk export provides more comprehensive data than the Search Analytics API, but remains subject to Google's privacy filtering and reporting rules.
-- **Historical backfill.** The API can be used to populate available historical data. BigQuery exports can subsequently replace overlapping dates. Differences between these sources should be considered when comparing reporting periods.
-- **SQL compatibility.** The reports share a common schema and reporting logic. Some syntax changes are required between SQLite and BigQuery.
-- **Site level and URL level aggregation.** These datasets use different aggregation methods and should not be treated as interchangeable when calculating impressions, CTR or average position.
+- **API limits.** The Search Console API does not return every row. Anonymised queries, aggregation and API limits can leave reports incomplete.
+- **BigQuery bulk export.** The export has more complete data than the Search Analytics API. Google's privacy filtering and reporting rules still apply to it.
+- **Historical backfill.** The API fills in past data. The BigQuery export can then replace overlapping dates. Allow for the differences between the two sources when you compare periods.
+- **SQL compatibility.** The reports share one schema and the same logic. Some syntax changes between SQLite and BigQuery.
+- **Site level and URL level aggregation.** The two tables aggregate differently. Do not treat them as interchangeable when you calculate impressions, CTR or average position.
 
 ## Layout
 
 ```
 AGENTS.md       step-by-step instructions for a coding agent
-toolkit/        playbooks, named reports, the runner and the page renderer (SQLite or BigQuery)
-skills/         portable skills: search-console-data, gsc-analysis, seo-diagnosis, search-charts
+RUNBOOK.md      copy-paste commands for running the analyses yourself
+docs/           quick start, tutorial on the demo data, prompt library
+toolkit/        playbooks, named reports, the runner, the page renderer and the demo data (SQLite or BigQuery)
+skills/         portable skills: search-console-data, gsc-analysis, seo-diagnosis, search-stats, search-charts
 kb/             knowledge base for agents: glossary, worked example, mistakes
 GSC-setup/      the pull scripts, the import log and the check script
 tests/          regression tests on synthetic data
@@ -279,33 +324,64 @@ requirements.txt the Python packages
 ## The analysis toolkit
 
 `toolkit/` answers analysis questions the same way every time, on the local copy or directly on the BigQuery export.
-Start from a **playbook**: a question maps to a fixed sequence of reports and fixed logic, and the result is a list of
-findings with their numbers and sources, and the limits next to them.
+Start from a **playbook**: a question maps to a fixed sequence of reports and fixed logic. The result is a list of
+findings with their numbers and sources, with the limits next to them.
 
 ```
 cp toolkit/config.example.json toolkit/config.json      # fill in once per site (gitignored)
 python3 -m toolkit.run playbooks                         # the questions each playbook answers
 python3 -m toolkit.run ask traffic_change --start 2026-11-03 --end 2026-11-30
 python3 -m toolkit.run render runs/<folder>              # report.html with charts and tables
+python3 -m toolkit.run dashboard --serve                 # the latest numbers at http://127.0.0.1:8765/
 ```
+
+These use `toolkit/config.json`. To try them on the demo data first, run `python3 -m toolkit.demo`, then add
+`--config demo/config.json` to each command.
 
 | Playbook | Answers |
 |---|---|
+| `diagnose` | is the change real, where and when: tested level by level, weekday-matched, segments Holm-adjusted, the day the step started |
 | `traffic_change` | why clicks went up or down: brand vs non-brand, segments, impressions vs click rate, reach, outlier days with a sensitivity check, Google updates in the window, last year's same change |
 | `update_impact` | whether a Google update coincided with a change: weekly trend with update bands, each update window against the days before it, top pages |
 | `yoy_health` | against the same weekdays last year: monthly series, brand split, segments, seasonality across three years |
 | `visibility` | whether the site shows for fewer pages and searches, against the previous period and last year |
 
 The named reports behind them (`python3 -m toolkit.run list`) run on their own too: `overview` (cross-checks both
-tables), `contribution`, `query_classes`, `reach`, `outlier_days`, `outlier_drivers`, `weekly`, `update_windows`,
-`yoy_monthly`, `seasonality`. Other commands: `sqlfile` runs a standard `queries/` report with the property filled in
-and the SQLite date functions translated for BigQuery; `record` and `check` keep known periods and flag changed totals;
-`refresh` runs the standard set on the latest data and lists the changes since the last refresh.
+tables), `contribution`, `query_classes`, `ctr_drivers` (click-rate change split into position mix and click rate at
+the same position), `reach`, `page_lifecycle`, `outlier_days`, `outlier_drivers`, `weekly`, `update_windows`,
+`update_drivers` (movers inside each update window, with a control period before it), `yoy_monthly`, `seasonality`,
+`brand_helper`, `devices`, `countries` and `appearance` (change by search appearance). `appearance` runs on BigQuery
+only and its rows overlap. It reads the export's `is_*` columns as they are on the day, so new appearance types are
+included without a code change.
 
-The rules it applies: one search type (default `WEB`) stated on every result; per-day values over the days with data;
-year over year 364 days back so weekdays match; outlier days excluded only when named; anonymised queries kept in
-totals; Google updates reported as timing, not cause. On BigQuery it dry-runs every query, stops above
-`cost_limit_gb` (default 20 GB) and sets BigQuery's own byte cap. Each run is saved in `runs/` (gitignored).
+Other commands:
+
+- `sqlfile` runs a standard `queries/` report with the property filled in and the SQLite date functions translated
+  for BigQuery.
+- `record` and `check` keep known periods and flag changed totals.
+- `pack` puts a run's results and the reporting rules in one Markdown file to upload to a chat app.
+- `toolkit/mcp_server.py` gives an MCP client the read-only commands as tools. See
+  [ways to run it](docs/ways-to-run.md).
+- `refresh` runs the standard set on the latest data and lists the changes since the last refresh. With
+  `--alert-drop`, it alerts at your threshold.
+- `portfolio` runs one report across several sites' configs.
+- `event add` keeps the site timeline.
+- `events sync` checks Google update dates against the Search Status Dashboard.
+- `ask --estimate` gives a playbook's BigQuery size before it runs.
+
+**Run it yourself:** `RUNBOOK.md` has a copy-paste block for every question. No agent is needed and everything works
+on the local SQLite copy.
+
+The rules it applies:
+
+- One search type, `WEB` by default, stated on every result.
+- Per-day values over the days with data.
+- Year over year 364 days back, so weekdays match.
+- Outlier days excluded only when named.
+- Anonymised queries kept in totals.
+- Google updates reported as timing, not cause.
+
+On BigQuery it dry-runs every query, stops above `cost_limit_gb` (default 20GB) and sets BigQuery's own byte cap. Each run is saved in `runs/` (gitignored).
 
 ### Skills and knowledge base for agents
 
@@ -314,18 +390,19 @@ The knowledge behind the toolkit is also written as portable skills in `skills/`
 | Skill | Holds |
 |---|---|
 | `search-console-data` | what the numbers are: tables, position maths, anonymised queries, API vs export, breaks |
-| `gsc-analysis` | how to run a question: playbook first, then reports, then SQL; setup questions; reporting |
-| `seo-diagnosis` | how to interpret a change, and the evidence each explanation needs |
+| `gsc-analysis` | how to run a question (playbook first, then reports, then SQL), setup questions, reporting |
+| `seo-diagnosis` | how to interpret a change and the evidence each explanation needs |
+| `search-stats` | which test for which question on daily search data: weekday-matched, by day, Holm for many segments |
 | `search-charts` | which chart answers which question, a validated palette, chart rules for search data |
 
 To use them in Claude Code, link or copy each folder into `~/.claude/skills/`. `kb/` is a short reading list for
-agents: a glossary, a worked example with a good and a bad answer, and the analysis mistakes to avoid.
+agents: a glossary, a worked example with a good and a bad answer and the analysis mistakes to avoid.
 
 ## Tests
 
 The tests use synthetic data and need only Python. They run every local report, check the
-reports' edge cases (zero-click changes, weeks across a year end, positions near 10 and 20,
-anonymised rows) and run both pull scripts with fake Google clients:
+reports' edge cases and run both pull scripts with fake Google clients. The edge cases are zero-click changes, weeks
+across a year end, positions near 10 and 20 and anonymised rows. To run them:
 
 ```
 python3 -m unittest discover tests
@@ -341,16 +418,15 @@ Former Senior Director, Search Architect at eBay and Global Head of SEO at eBay 
 
 ### Further reading
 
-- [Three Ways to Connect AI Agents to Google Search Console Data](https://medium.com/@petedainty/three-ways-to-give-your-ai-agent-google-search-console-data-5b25c04136e7) — accompanying article explaining the architectural approaches and trade-offs.
-- [Medium — Research and articles](https://medium.com/@petedainty/about)
-- [LinkedIn — Professional background](https://www.linkedin.com/in/petedainty/)
-- [GitHub — Software and research projects](https://github.com/heliacon)
+- [Three Ways to Connect AI Agents to Google Search Console Data](https://medium.com/@petedainty/three-ways-to-give-your-ai-agent-google-search-console-data-5b25c04136e7): the article this project goes with, on the approaches and their trade-offs.
+- [Medium: research and articles](https://medium.com/@petedainty/about)
+- [LinkedIn: professional background](https://www.linkedin.com/in/petedainty/)
+- [GitHub: software and research projects](https://github.com/heliacon)
 
 ## Citation
 
-If you use Search Console Stack in your research, articles, presentations or software projects, please consider citing it.
-
-See [CITATION.cff](CITATION.cff) for citation metadata.
+If you use the Web Data Toolkit in research, articles, presentations or software, please cite it.
+[CITATION.cff](CITATION.cff) has the citation metadata.
 
 ## Licence
 

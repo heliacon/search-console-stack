@@ -1,9 +1,8 @@
 -- The queries for which Google showed more than one of your pages.
--- For each such query, this query lists every page. More than one page for a query
--- is not a problem on its own: it is often correct (for example, a page and its
--- section). Look at the pages before you act. If they cover the same need and
--- their positions move against each other over time, they can compete
--- (cannibalisation). This query removes the anonymised-query rows.
+-- For each such query, this query lists every page. Two pages for one query are often
+-- correct, for example a page and its section. They compete only if they cover the same
+-- need and their positions move against each other over time.
+-- This query removes the anonymised-query rows.
 WITH page_query AS (
   SELECT query, url,
          SUM(clicks) AS clicks,
@@ -17,7 +16,6 @@ WITH page_query AS (
   GROUP BY query, url
 ),
 shared AS (
-  -- Keep the queries that have more than one page and enough impressions.
   SELECT query
   FROM page_query
   GROUP BY query

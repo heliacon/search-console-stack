@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Installer for the Search Console Stack on macOS and Linux.
+# Installer for the Web Data Toolkit on macOS and Linux.
 # This script does three tasks:
-#   - It makes sure that Python 3.9 or later is on the system.
+#   - It makes sure that Python 3.10 or later is on the system.
 #   - It makes a local Python environment in the .venv folder.
 #   - It installs the Python packages that the pull scripts need.
 # You can run this script again. It examines the system first. It changes only
@@ -15,7 +15,7 @@
 #
 set -euo pipefail
 
-MINIMUM_PYTHON_MINOR=9                 # the script needs Python 3.9 or later
+MINIMUM_PYTHON_MINOR=10                # the script needs Python 3.10 or later
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENV_DIR="$REPO_ROOT/.venv"
 REQUIREMENTS="$REPO_ROOT/requirements.txt"
@@ -169,7 +169,7 @@ install_packages() {
 main() {
   local platform
   platform="$(detect_platform)"
-  say "Search Console Stack installer ($platform)."
+  say "Web Data Toolkit installer ($platform)."
   [ -f "$REQUIREMENTS" ] || die "The file requirements.txt is not next to this script."
   ensure_python "$platform"
   ensure_virtualenv

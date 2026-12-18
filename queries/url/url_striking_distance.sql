@@ -1,6 +1,5 @@
 -- The page and query pairs at an average position of more than 10, up to 20, with
 -- many impressions.
--- These pairs are close to page one. A small gain in rank can add clicks.
 -- Edit the url pattern for your canonical host. This query removes the
 -- anonymised-query rows.
 SELECT url, query,

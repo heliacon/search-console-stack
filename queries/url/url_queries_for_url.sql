@@ -1,7 +1,7 @@
 -- The queries that bring traffic to a page or a folder.
 -- Edit the url pattern. To match a full folder, end the pattern with /%.
 -- For one page, give the full URL with no %.
--- A domain property also has http, www, and subdomain URLs. Match your canonical host.
+-- A domain property also has http, www and subdomain URLs. Match your canonical host.
 -- This query removes the anonymised-query rows.
 SELECT query,
        SUM(clicks) AS clicks,

@@ -1,8 +1,8 @@
 -- The new pages and the lost pages between two periods, by clicks.
--- A new page has clicks now and no clicks before: it had no impressions before, or
--- impressions with no clicks. A lost page is the opposite. A lost page can be an
--- early sign of a deindex or decay. The impression columns show if the page is still seen.
--- Edit the two date ranges (each appears twice) and the outer date range.
+-- A new page has clicks now and no clicks before: it had no impressions before or
+-- impressions with no clicks. A lost page is the opposite. The impression columns
+-- show if the page is still seen.
+-- Edit the two date ranges. Each appears twice. Also edit the outer date range.
 WITH by_page AS (
   SELECT url,
          SUM(CASE WHEN data_date BETWEEN '2026-09-01' AND '2026-09-30' THEN clicks ELSE 0 END) AS clicks_now,

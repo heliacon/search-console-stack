@@ -31,3 +31,12 @@ venv/
 toolkit/config.json
 *.local.json
 runs/
+
+# Demo data from python3 -m toolkit.demo
+demo/
+
+# Claude Code agent worktrees and local settings
+.claude/
+
+# Local working notes (HANDOFF, lessons): not part of the public repository
+tasks/

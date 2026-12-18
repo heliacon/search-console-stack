@@ -1,8 +1,8 @@
 -- The new queries and the lost queries between two periods, by clicks.
--- A new query has clicks now and no clicks before: it had no impressions before, or
--- impressions with no clicks. A lost query is the opposite. A lost query can be an
--- early sign of content decay. The impression columns show if the query is still seen.
--- Edit the two date ranges (each appears twice) and the outer date range.
+-- A new query has clicks now and no clicks before: it had no impressions before or
+-- impressions with no clicks. A lost query is the opposite. The impression columns
+-- show if the query is still seen.
+-- Edit the two date ranges. Each appears twice. Also edit the outer date range.
 -- This query removes the anonymised-query rows.
 WITH by_query AS (
   SELECT query,
