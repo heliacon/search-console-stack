@@ -61,7 +61,9 @@ The SQL reports are building blocks, not a full SEO reporting platform. Use them
 
 ## Background and further reading
 
-This project goes with my article on ways to give AI agents access to Google Search Console data:
+Companion article for this toolkit: [Welcome to my free all-you-can-eat SQL buffet for Google Search Console](https://medium.com/@petedainty/welcome-to-my-free-all-you-can-eat-sql-buffet-for-google-search-console-4e4ee981d1d5)
+
+This project also goes with my article on ways to give AI agents access to Google Search Console data:
 
 [Three Ways to Connect AI Agents to Google Search Console Data](https://medium.com/@petedainty/three-ways-to-give-your-ai-agent-google-search-console-data-5b25c04136e7)
 
@@ -418,7 +420,8 @@ Former Senior Director, Search Architect at eBay and Global Head of SEO at eBay 
 
 ### Further reading
 
-- [Three Ways to Connect AI Agents to Google Search Console Data](https://medium.com/@petedainty/three-ways-to-give-your-ai-agent-google-search-console-data-5b25c04136e7): the article this project goes with, on the approaches and their trade-offs.
+- [Welcome to my free all-you-can-eat SQL buffet for Google Search Console](https://medium.com/@petedainty/welcome-to-my-free-all-you-can-eat-sql-buffet-for-google-search-console-4e4ee981d1d5): the companion article for this toolkit.
+- [Three Ways to Connect AI Agents to Google Search Console Data](https://medium.com/@petedainty/three-ways-to-give-your-ai-agent-google-search-console-data-5b25c04136e7): the approaches to giving agents Search Console data and their trade-offs.
 - [Medium: research and articles](https://medium.com/@petedainty/about)
 - [LinkedIn: professional background](https://www.linkedin.com/in/petedainty/)
 - [GitHub: software and research projects](https://github.com/heliacon)
