@@ -13,11 +13,30 @@ thresholds.
 
 **Install**
 
+The same prompt as the top of the README:
+
 ```
 Install the Web Data Toolkit from https://github.com/heliacon/web-data-toolkit.
-Clone it, read AGENTS.md and follow its steps in order: ask me for my property, data
-path, credential method and dates, then check the install on the demo data. Do not
-create Google credentials for me. Keep my data on this machine.
+Clone it, read AGENTS.md and follow its steps in order. They start by asking
+me for my Search Console property, the data path, the credential method and
+the dates, then check the install on demo data. Do not guess my answers.
+Do not create Google credentials or projects for me. Tell me where the
+credential file goes and wait for me to put it there.
+Keep my data on this machine. Never commit credentials or data.
+When my data is in, run the overview report for the last 28 days and
+show me the cross-check note. Then start the dashboard with
+python3 -m toolkit.run dashboard --serve and give me its address.
+Do not open a browser.
+```
+
+**Start a session on an installed toolkit**
+
+```
+Use the Web Data Toolkit in this folder to answer my Search Console
+questions. Read AGENTS.md, then kb/README.md. Use its playbooks and
+reports, not your own SQL. Quote the findings as written, with both
+periods' dates, the search type and the limits. A Google update is
+timing, not cause. Keep my data on this machine. Do not open a browser.
 ```
 
 **Pull the history from the API**

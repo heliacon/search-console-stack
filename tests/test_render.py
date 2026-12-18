@@ -1,6 +1,6 @@
 """The HTML report: every chart type renders from real run folders on the synthetic history, with the labels that
 carry its meaning without colour (signed values, off-scale markers, captions)."""
-import json
+import csv, json
 import pathlib
 import subprocess
 import sys
@@ -25,6 +25,7 @@ class Render(unittest.TestCase):
         for r in ("update_drivers", "page_lifecycle", "countries"):
             go("run", r, "--start", "2026-10-01", "--end", "2026-11-30", "--out", folder)
         out = subprocess.run([sys.executable, "-m", "toolkit.run", "render", folder], cwd=ROOT, capture_output=True, text=True, check=True)
+        cls.folder = pathlib.Path(folder)
         cls.page = pathlib.Path(out.stdout.strip().splitlines()[-1]).read_text()
 
     @classmethod
@@ -32,16 +33,17 @@ class Render(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_every_chart_type_is_drawn(self):
-        for label in ("Waterfall of clicks per day by segment", "Daily clicks, comparison period and current period",
-                      "Change in clicks/day by device", "Change in CTR by part", "Change in clicks/day by country",
+        for label in ("Waterfall of clicks per day by segment", "Clicks per day: current period and comparison period by day",
+                      "Every day of each period on one clicks axis",
+                      "Change in percentage points of CTR by part",
                       "Daily clicks, depth1", "change before against change inside", "class=tiles"):
             self.assertIn(label, self.page)
 
     def test_falls_are_signed_with_a_real_minus(self):
-        self.assertIn(">−20.29<", self.page)                       # DESKTOP -20.29 clicks/day
-        self.assertIn(">−0.10273<", self.page)                      # CTR at the same position
+        self.assertIn(">−20.3<", self.page)                        # depth1 -20.29 clicks/day in the waterfall
+        self.assertIn(">−10.273<", self.page)                       # CTR at the same position, in percentage points
 
-    def test_an_outlier_day_is_marked_off_the_scale_not_squashing_the_boxes(self):
+    def test_an_outlier_day_is_marked_off_the_scale_not_squashing_the_others(self):
         self.assertIn("▸ 315", self.page)                          # the 2026-10-20 spike (300 + 15)
 
     def test_tables_scroll_by_keyboard_inside_a_main_landmark(self):
@@ -56,6 +58,83 @@ class Render(unittest.TestCase):
         # BUG-1230: fixed-width charts and unwrapped URLs made the page scroll sideways at 420px
         self.assertIn("svg{max-width:100%;height:auto}", self.page)
         self.assertIn("overflow-wrap:anywhere", self.page)
+
+    def test_sections_are_titled_by_their_question(self):
+        self.assertIn("Which page segments drove the change?<span class=rid>contribution</span>", self.page)
+        self.assertIn("Is the change bigger than the day-to-day spread?<span class=rid>daily_both</span>", self.page)
+        self.assertNotIn("<h2>contribution</h2>", self.page)
+
+    def test_another_period_says_so_in_its_title(self):
+        from toolkit.render import _period_note
+        last_year = {"windows": [{"current": ["2025-11-11", "2025-12-01"]}], "label": ""}
+        self.assertEqual(_period_note(last_year, ("2026-11-10", "2026-11-30")), "Last year, for comparison (2025-11-11 to 2025-12-01): ")
+        self.assertEqual(_period_note({"windows": [{"current": ["2026-11-10", "2026-11-30"]}], "label": "x; excluded days 2026-11-12"},
+                                      ("2026-11-10", "2026-11-30")), "without the outlier days: ")
+        self.assertEqual(_period_note({"windows": [{"current": ["2026-11-10", "2026-11-30"]}], "label": ""}, ("2026-11-10", "2026-11-30")), "")
+        self.assertEqual(_period_note({"windows": [{"current": ["2026-10-20", "2026-11-09"]}], "label": ""}, ("2026-11-10", "2026-11-30"),
+                                      ("2026-10-20", "2026-11-09")), "The comparison period (2026-10-20 to 2026-11-09): ")
+
+    def test_chart_data_beside_each_chart(self):
+        daily = next(path for path in self.folder.iterdir() if path.name.endswith("_daily_both"))
+        rows = list(csv.DictReader(open(daily / "chart.csv")))
+        self.assertEqual({row["period"] for row in rows}, {"current", "comparison"})
+        self.assertEqual(rows[0]["day_number"], "1")
+        spec = json.loads((daily / "chart.vl.json").read_text())
+        self.assertEqual(spec["data"]["url"], "chart.csv")
+        self.assertEqual(spec["encoding"]["x"]["field"], "day_number")
+        contribution = next(path for path in self.folder.iterdir() if path.name.endswith("_contribution"))
+        changes = list(csv.DictReader(open(contribution / "chart.csv")))
+        self.assertEqual(sorted(row["name"] for row in changes), ["depth1", "depth2"])
+        self.assertIn("Chart data:", self.page)
+
+    def test_movers_get_before_and_after_arrows(self):
+        from toolkit.render import arrows
+        rows = [dict(level="page", key=f"https://example.com/p{n}", clicks_per_day_prev=10, clicks_per_day_now=10 + change,
+                     clicks_change_per_day=change) for n, change in enumerate((5, -4, 3, -2))]
+        svg = arrows(rows)
+        self.assertIn("Clicks per day before and now for the top pages", svg)
+        self.assertEqual(svg.count("marker-end='url(#ah"), 4)
+        self.assertIn(">/p0<", svg)                                 # paths, not full URLs
+        self.assertEqual(arrows(rows[:2]), "")                     # two rows: the table says it better
+        self.assertNotEqual(arrows(rows).split("marker id=")[1][:5], svg.split("marker id=")[1][:5])   # unique ids per chart
+
+    def test_a_missing_day_does_not_shift_the_comparison(self):
+        # BUG-1236: days are paired by date, so a missing comparison day leaves a gap instead of shifting the rest
+        from toolkit.render import chart_data, daily
+        import datetime as dt
+        day = lambda base, n: (dt.date.fromisoformat(base) + dt.timedelta(days=n)).isoformat()
+        rows = [dict(period="now", day=day("2026-11-03", n), clicks=10 + n, impressions=100, position_sum=0) for n in range(28)]
+        rows += [dict(period="prev", day=day("2026-10-06", n), clicks=50 + n, impressions=100, position_sum=0) for n in range(28) if n != 2]
+        window = {"current": ["2026-11-03", "2026-11-30"], "comparison": ["2026-10-06", "2026-11-02"]}
+        page = daily(rows, (), window)
+        self.assertIn("2026-11-06   13\\n2026-10-09   53", page)          # day 4 of each period, both by date
+        with tempfile.TemporaryDirectory() as t:
+            chart_data(t, "daily_both", rows, window)
+            data = list(csv.DictReader(open(pathlib.Path(t) / "chart.csv")))
+        third = [row for row in data if row["day_number"] == "3"]
+        self.assertEqual({row["date"]: row["clicks"] for row in third}, {"2026-10-08": "", "2026-11-05": "12.0"})
+
+    def test_the_headline_window_does_not_depend_on_hash_order(self):
+        # BUG-1236: a tie between two windows picks the latest, whatever the process's hash seed
+        import os, shutil
+        with tempfile.TemporaryDirectory() as t:
+            for n, window in enumerate((["2026-11-03", "2026-11-30"], ["2026-11-03", "2026-11-30"], ["2025-11-04", "2025-12-01"], ["2025-11-04", "2025-12-01"])):
+                run = pathlib.Path(t) / f"r{n}_reach"
+                run.mkdir()
+                (run / "manifest.json").write_text(json.dumps({"report": "reach", "label": "reach", "windows": [{"current": window}]}))
+            titles = set()
+            for seed in ("1", "2", "3", "4"):
+                subprocess.run([sys.executable, "-m", "toolkit.run", "render", t], cwd=ROOT, check=True, capture_output=True,
+                               env={**os.environ, "PYTHONHASHSEED": seed})
+                titles.add((pathlib.Path(t) / "report.html").read_text().count("Last year, for comparison (2025-11-04 to 2025-12-01)"))
+            self.assertEqual(titles, {2})
+
+    def test_two_rows_get_a_table_not_a_chart(self):
+        self.assertNotIn("Change in clicks/day by device", self.page)   # the fixture has two devices
+        self.assertIn("DESKTOP", self.page)
+
+    def test_key_columns_do_not_wrap(self):
+        self.assertIn("td:first-child{white-space:nowrap}", self.page)
 
     def test_no_external_requests(self):
         self.assertNotRegex(self.page, r"(src|href)=['\"]?https?://")

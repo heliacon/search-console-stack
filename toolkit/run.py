@@ -488,7 +488,7 @@ def main(argv=None):
         if not args.target:
             parser.error("render needs a run folder, for example runs/<time>_ask-traffic_change")
         from .render import render
-        print(render(args.target))
+        print(render(args.target, load_config(args.config) if os.path.exists(args.config) else None))
         return
     if args.action == "portfolio":
         return portfolio(args)

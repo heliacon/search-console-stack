@@ -65,5 +65,6 @@ Each item has an acceptance criterion and the evidence that meets it. Tests are 
 |---|---|
 | Done after the first gate | Python 3.10 minimum with patched dependencies (BUG-1224). `diagnose` gives the change and the pages with and without outlier days. Persona friction fixed (BUG-1225, BUG-1229). Run folders never shared (BUG-1231). The dashboard (S23). Skills and knowledge base (S24). Findings titles give the comparison dates (BUG-1232). Gate fixes BUG-1233, 1234, 1235 |
 | Now | v1.2: publish |
-| Next | The rest of the chart pack for `report.html` (ENH-436): question titles, chart-ready CSV, Vega-Lite specs; the dashboard already has the daily comparison line, movers and small multiples. Run `appearance` on a real BigQuery export: needs the owner's export. Bing on the live API: needs the owner's API key |
+| v1.2.1 | The rest of the chart pack for `report.html` (ENH-436): sections titled by question, other periods named (last year, the comparison period), a daily line with a strip of every day in place of the box plot, before-and-after arrows for movers, `chart.csv` and `chart.vl.json` beside each chart, CTR in percentage points, a table for one or two rows |
+| Next | Run `appearance` on a real BigQuery export: needs the owner's export. Bing on the live API: needs the owner's API key |
 | Later | More sources: GA4 sessions, server logs. A frontier model through `agent_check` for comparison |

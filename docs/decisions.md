@@ -23,5 +23,4 @@ why and what it costs.
 | Debt | Repayment |
 |---|---|
 | `appearance` has not run on a real BigQuery export | ROADMAP Next |
-| Report sections titled by report ID; a last-year overview can read like the headline | ENH-436 |
 | The demo config holds an absolute database path | D9 above |

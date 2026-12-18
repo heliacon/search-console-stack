@@ -70,3 +70,12 @@ class QuestionsPage(unittest.TestCase):
         for r in runs: self.assertIn(r, REPORTS)
         for f in files: self.assertTrue((ROOT / f).exists(), f)
         self.assertIn("event add", text); self.assertIn("`impact`", text)
+
+
+class InstallPrompt(unittest.TestCase):
+    def test_the_prompt_library_carries_the_readme_install_prompt(self):
+        import re
+        readme = (ROOT / "README.md").read_text()
+        prompt = re.search(r"Open the agent in the folder you want the toolkit in and paste this:\n\n```\n(.*?)```", readme, re.S).group(1)
+        self.assertIn("dashboard --serve", prompt)
+        self.assertIn(prompt, (ROOT / "docs" / "prompts.md").read_text())

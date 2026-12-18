@@ -127,9 +127,10 @@ inside the window on the vertical line.
 python3 -m toolkit.run render runs/<the folder after saved: in step 4>
 ```
 
-`report.html` has the findings and limits first, then a chart and a table for each report: a waterfall for the
-segments, a box per period for the daily clicks with the spike marked off the scale, bars for the CTR parts and
-devices and one panel per segment for the daily trend. The page makes no external requests.
+`report.html` has the findings and limits first, then a chart and a table for each report, each titled by the question
+it answers: a waterfall for the segments, the daily clicks against the comparison period with a strip of every day
+(the spike marked off the scale), bars for the CTR parts and one panel per segment for the daily trend. Beside each
+chart, `chart.csv` and `chart.vl.json` hold its data and a Vega-Lite spec, to draw it again in another tool. The page makes no external requests.
 
 ## Step 7: keep the numbers honest over time
 

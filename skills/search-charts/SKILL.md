@@ -18,7 +18,8 @@ search-specific choices.
 | One number matters | **Stat tile** (headline per day and % change) | no chart needed; the arrow and sign carry the change, not colour; position says "lower is higher on the page" |
 | Which device, country, appearance or page group moved? | **Diverging bars** from zero, largest change first, signed labels | not a waterfall when rows overlap (search appearance): their changes do not add up |
 | Ranking or presentation? | **Diverging bars** of the `ctr_drivers` parts (position mix, same position, anonymised) | the parts add up to the CTR change |
-| Is the change bigger than day-to-day spread? | **Box per period with every day as a dot** | whiskers at 1.5 box lengths; a spike day is marked off the scale with its value, never allowed to squash the boxes |
+| Is the change bigger than day-to-day spread? | **Daily line, the comparison period day for day, then a strip of every day per period with its median** | 7-day average bold, each day faint; the axis from the 95th percentile, so a spike day sits at the edge with its value and never squashes the rest |
+| Which pages and queries gained and lost most? | **Arrows from before to now** for the top 10 by size of change, then the table sorted by change | grey dot before, arrow head now; blue rose, red fell; page paths, not full URLs |
 | Did a page move only inside the update window? | **Scatter**: change before the window (x) against change inside it (y), one panel per window | a page on the vertical line moved only inside the window; timing, still not cause |
 | When did each segment change? | **Small multiples of single-series areas**, each on its own scale | say "own scale: compare shapes, not heights"; never a stacked area of many segments |
 
@@ -37,6 +38,12 @@ choices when building a dashboard in another tool:
 
 Colour only for direction (the diverging pair below); the change always has a sign and an arrow too. Light and dark
 both, with a switch. Every number is in a table or tooltip.
+
+## Titles and chart data
+- Title each chart by the question it answers ("Which page segments drove the change?"), with the report name small beside it.
+- A chart over another period than the main one says so first: "Last year, for comparison", "The comparison period".
+- CTR changes in percentage points, not fractions. One or two rows: a table, not a chart.
+- `render` writes `chart.csv` (tidy rows) and `chart.vl.json` (a Vega-Lite spec that reads it) beside each chart, to draw it again in another tool.
 
 ## Rules specific to search data
 - **Never two y-axes.** Clicks and position on one chart mislead. Use two charts or index them.

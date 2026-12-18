@@ -331,7 +331,7 @@ findings with their numbers and sources, with the limits next to them.
 cp toolkit/config.example.json toolkit/config.json      # fill in once per site (gitignored)
 python3 -m toolkit.run playbooks                         # the questions each playbook answers
 python3 -m toolkit.run ask traffic_change --start 2026-11-03 --end 2026-11-30
-python3 -m toolkit.run render runs/<folder>              # report.html with charts and tables
+python3 -m toolkit.run render runs/<folder>              # report.html with charts, tables and chart data
 python3 -m toolkit.run dashboard --serve                 # the latest numbers at http://127.0.0.1:8765/
 ```
 

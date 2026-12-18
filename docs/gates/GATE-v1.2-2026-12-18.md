@@ -65,3 +65,23 @@ every section again for the diff 884f8b7..HEAD (26 commits).
 
 Commit at the end of the gate: the commit that adds this report. Open for the milestone: ENH-436 (Medium enhancement,
 ROADMAP Next).
+
+## Addendum: v1.2.1 (18 December 2026)
+
+Pete, 18 December 2026: "this can all be v1.2". The change since v1.2.0 (1335b7c): the rest of the chart pack for
+`report.html` (ENH-436), BUG-1236, the session prompt and the install prompt in `docs/prompts.md`. Re-run for that
+change:
+
+| Item | Result | Evidence |
+|---|---|---|
+| A1 Decisions and debt | PASS | No new architecture: the report reuses the dashboard's chart. Debt row for ENH-436 removed from docs/decisions.md |
+| A2 Code review | PASS | Independent review of 19e19a3: 2 Medium (daily chart paired days by position; headline window random on a tie) and 5 Low, all fixed in BUG-1236 (39b840d); the 3 new tests fail on the old code |
+| A3 Security | PASS | No new input surface; review checked escaping of query and URL text in the new charts; gitleaks no leaks; pip-audit none; requirements.txt unchanged |
+| A4 Regression | PASS | git archive into an empty folder: 170 passed on Python 3.9 and 3.12 |
+| A5 Accessibility | PASS | accesslint on report.html: 0 violations |
+| B1, B2 Roadmap and traceability | PASS | ROADMAP v1.2.1 row; ENH-436 and BUG-1236 closed with green verify commands |
+| B4 Renders | PASS | report.html rendered light and dark on demo and real-site data at 1100px; fixes from the renders: grey update bands, round axis numbers, "…" on long paths, the comparison period named |
+| B4 Pete's sign-off on the visuals | PASS | Report preview on demo data: https://claude.ai/artifact/5pGrZPPEJ4BXdu27Cgn9ER. Pete, 18 December 2026, in reply to the preview: "squash the work into main" |
+| B5 Docs and tracker | PASS | README, tutorial, search-charts skill, prompts; install prompt identical in README and prompts (tested); tracker clean |
+
+Verdict for v1.2.1: **PASSED.**
