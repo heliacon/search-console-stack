@@ -88,18 +88,29 @@ sequenceDiagram
     participant You as You or an agent
     participant TK as Toolkit
     participant Pull as Pull scripts
-    participant DB as Database
-    participant GSC as Search Console API or BigQuery
+    participant DB as SQLite database
+    participant API as Search Console API
+    participant BQ as BigQuery bulk export
     You->>Pull: Pull the data
-    Pull->>GSC: Request daily rows
-    GSC-->>Pull: Clicks, impressions, CTR, position
-    Pull->>DB: Store the rows
+    Pull->>API: Request daily rows (up to 16 months)
+    API-->>Pull: Clicks, impressions, CTR, position
+    Pull->>BQ: Read the export tables
+    BQ-->>Pull: Daily rows
+    Pull->>DB: Store them under the export's table names
     You->>TK: Ask a question, by command or MCP server
     loop Each report in the playbook
-        TK->>DB: Run the SQL
-        DB-->>TK: Results
+        alt engine sqlite
+            TK->>DB: Run the SQL
+            DB-->>TK: Rows
+        else engine bigquery
+            TK->>BQ: Run the same SQL on the export
+            BQ-->>TK: Rows
+        end
     end
-    TK-->>You: Findings, tables and charts
+    TK-->>You: Findings with sources and limits, report.html with charts
+    You->>TK: dashboard --serve
+    TK->>DB: Rebuild the latest 28 days when opened (or BigQuery)
+    TK-->>You: Dashboard on 127.0.0.1
 ```
 
 The pull scripts write the same table and column names as the BigQuery
